@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D 巨型古堡迷宫</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b1020;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #f8fafc;
+    }
+    #view {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .hud-panel {
+      position: fixed;
+      background: rgba(10, 15, 28, 0.76);
+      color: #f8fafc;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 14px;
+      padding: 10px 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      z-index: 10;
+    }
+    #hud-help {
+      top: 14px;
+      left: 14px;
+      max-width: 265px;
+      font-size: 12.5px;
+      line-height: 1.65;
+    }
+    #hud-help h1 {
+      font-size: 15px;
+      font-weight: 700;
+      color: #fbbf24;
+      margin-bottom: 5px;
+    }
+    #hud-help kbd {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 5px;
+      padding: 0 5px;
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #fff;
+    }
+    #hud-top {
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 8px 18px;
+      font-size: 13.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    #hud-keys { color: #fde047; }
+    #hud-timer {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #cbd5e1;
+      font-size: 13px;
+    }
+    #hud-explore { color: #38bdf8; font-size: 12.5px; }
+    #hud-right {
+      top: 14px;
+      right: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: center;
+      padding: 10px;
+    }
+    #minimap {
+      width: 164px;
+      height: 164px;
+      border-radius: 10px;
+      background: #050811;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      display: block;
+    }
+    .btn-row {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 170px;
+    }
+    .btn-small {
+      background: rgba(255, 255, 255, 0.12);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .btn-small:hover { background: rgba(255, 255, 255, 0.25); }
+    .btn-small.active {
+      background: rgba(245, 158, 11, 0.5);
+      border-color: #fbbf24;
+      color: #fef3c7;
+    }
+    select.btn-small {
+      background: #1e293b;
+      color: #f8fafc;
+      padding: 4px 6px;
+    }
+    #toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(251, 191, 36, 0.6);
+      color: #fef08a;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s, transform 0.25s;
+      z-index: 25;
+      white-space: nowrap;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Fullscreen Fog-of-War Map Overlay */
+    #bigmap-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 17, 0.84);
+      backdrop-filter: blur(6px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      z-index: 40;
+      padding: 16px;
+    }
+    #bigmap-modal.show { display: flex; }
+    #bigmap {
+      max-width: 90vw;
+      max-height: 76vh;
+      border-radius: 14px;
+      border: 2px solid rgba(148, 163, 184, 0.4);
+      background: #050811;
+    }
+
+    /* Victory Modal */
+    #victory-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 17, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+    #victory-modal.show { display: flex; }
+    .modal-card {
+      background: #0f172a;
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      border-radius: 20px;
+      padding: 28px 32px;
+      text-align: center;
+      max-width: 380px;
+      width: 100%;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+    .modal-card h2 {
+      font-size: 22px;
+      color: #fde047;
+      margin-bottom: 10px;
+    }
+    .modal-card p {
+      font-size: 14px;
+      color: #cbd5e1;
+      line-height: 1.7;
+      margin-bottom: 18px;
+      white-space: pre-line;
+    }
+    .btn-primary {
+      background: linear-gradient(90deg, #d97706, #f59e0b);
+      color: #0f172a;
+      border: none;
+      border-radius: 12px;
+      padding: 10px 24px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary:hover { filter: brightness(1.1); }
+
+    /* Mobile Touch Controls */
+    #touch-dpad {
+      position: fixed;
+      bottom: 18px;
+      left: 18px;
+      display: grid;
+      grid-template-columns: repeat(3, 46px);
+      grid-template-rows: repeat(3, 46px);
+      gap: 5px;
+      z-index: 10;
+    }
+    #touch-actions {
+      position: fixed;
+      bottom: 22px;
+      right: 18px;
+      display: flex;
+      gap: 8px;
+      z-index: 10;
+    }
+    .ctrl-btn {
+      background: rgba(15, 23, 42, 0.65);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 11px;
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+    }
+    .ctrl-btn.action {
+      width: 58px;
+      height: 46px;
+      font-size: 12px;
+    }
+    .ctrl-btn:active, .ctrl-btn.active {
+      background: rgba(245, 158, 11, 0.78);
+      color: #0f172a;
+      transform: scale(0.95);
+    }
+    .empty { visibility: hidden; }
+    noscript {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0b1020;
+      color: #f8fafc;
+      font-size: 16px;
+      padding: 24px;
+      text-align: center;
+      z-index: 999;
+    }
+    @media (max-width: 780px) {
+      #hud-help { display: none; }
+      #minimap { width: 116px; height: 116px; }
+    }
+  </style>
+</head>
+<body>
+  <noscript>当前预览环境未启用 JavaScript，请将此 HTML 文件下载到本地后，用 Chrome / Edge / Safari 浏览器打开。</noscript>
+
+  <canvas id="view"></canvas>
+
+  <div id="hud-help" class="hud-panel">
+    <h1>3D 巨型古堡迷宫</h1>
+    <div><kbd>W</kbd><kbd>S</kbd> 前进/后退 &nbsp; <kbd>A</kbd><kbd>D</kbd> 左右平移</div>
+    <div><kbd>←</kbd><kbd>→</kbd> 或 <kbd>鼠标拖拽</kbd>：旋转视角</div>
+    <div><kbd>Shift</kbd>：疾跑 &nbsp; <kbd>F</kbd>：放荧光路标</div>
+    <div><kbd>M</kbd>：查看迷雾大地图 &nbsp; <kbd>H</kbd>：寻路提示</div>
+    <div style="color:#fde68a;margin-top:4px;">目标：找齐 3 枚黄金钥匙，抵达黄金传送门！</div>
+  </div>
+
+  <div id="hud-top" class="hud-panel">
+    <span id="hud-keys">钥匙：0 / 3</span>
+    <span id="hud-explore">探索：1%</span>
+    <span id="hud-timer">00:00</span>
+  </div>
+
+  <div id="hud-right" class="hud-panel">
+    <canvas id="minimap" width="164" height="164"></canvas>
+    <div class="btn-row">
+      <select id="sel-size" class="btn-small" aria-label="迷宫尺寸">
+        <option value="21">标准 21×21</option>
+        <option value="31" selected>大型 31×31</option>
+        <option value="41">史诗 41×41</option>
+      </select>
+      <button id="btn-new" class="btn-small" type="button">新迷宫</button>
+    </div>
+    <div class="btn-row">
+      <button id="btn-mark" class="btn-small" type="button">路标(F)</button>
+      <button id="btn-map" class="btn-small" type="button">大地图(M)</button>
+      <button id="btn-hint" class="btn-small" type="button">提示(H)</button>
+    </div>
+  </div>
+
+  <div id="toast">已生成全新复杂迷宫！</div>
+
+  <div id="bigmap-modal">
+    <div style="font-size:15px;font-weight:600;color:#fde68a;">迷宫探索地图（仅显示已走过区域 · 按 M 或点下方关闭）</div>
+    <canvas id="bigmap" width="520" height="520"></canvas>
+    <button id="btn-close-map" class="btn-small" style="padding:7px 20px;font-size:13px;" type="button">关闭地图</button>
+  </div>
+
+  <div id="victory-modal">
+    <div class="modal-card">
+      <h2>成功逃出巨型迷宫！</h2>
+      <p id="victory-text"></p>
+      <button id="btn-play-again" class="btn-primary" type="button">挑战下一个随机迷宫</button>
+    </div>
+  </div>
+
+  <div id="touch-dpad" aria-label="方向控制">
+    <div class="empty"></div>
+    <button id="btn-up" class="ctrl-btn" type="button">▲</button>
+    <div class="empty"></div>
+    <button id="btn-left" class="ctrl-btn" type="button">◀</button>
+    <div class="empty"></div>
+    <button id="btn-right" class="ctrl-btn" type="button">▶</button>
+    <div class="empty"></div>
+    <button id="btn-down" class="ctrl-btn" type="button">▼</button>
+    <div class="empty"></div>
+  </div>
+
+  <div id="touch-actions" aria-label="动作控制">
+    <button id="btn-t-mark" class="ctrl-btn action" type="button">路标</button>
+    <button id="btn-t-sprint" class="ctrl-btn action" type="button">疾跑</button>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    const canvas = document.getElementById('view');
+    const ctx = canvas.getContext('2d');
+    const miniCanvas = document.getElementById('minimap');
+    const mctx = miniCanvas.getContext('2d');
+    const bigCanvas = document.getElementById('bigmap');
+    const bctx = bigCanvas.getContext('2d');
+
+    const keysEl = document.getElementById('hud-keys');
+    const exploreEl = document.getElementById('hud-explore');
+    const timerEl = document.getElementById('hud-timer');
+    const toastEl = document.getElementById('toast');
+    const selSize = document.getElementById('sel-size');
+    const bigModal = document.getElementById('bigmap-modal');
+    const victoryModal = document.getElementById('victory-modal');
+    const victoryText = document.getElementById('victory-text');
+
+    let screenW = 960, screenH = 600;
+    function resize() {
+      screenW = Math.max(window.innerWidth || document.documentElement.clientWidth || 960, 320);
+      screenH = Math.max(window.innerHeight || document.documentElement.clientHeight || 600, 320);
+      // Render at clean internal resolution for crisp 60fps even on 4K screens
+      const scale = Math.min(window.devicePixelRatio || 1, 1.25);
+      canvas.width = Math.floor(screenW * scale);
+      canvas.height = Math.floor(screenH * scale);
+      ctx.imageSmoothingEnabled = false;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    // --- Synthesized Sound Effects ---
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    function playTone(freq, dur, type, vol, delay) {
+      try {
+        ensureAudio();
+        if (!audioCtx) return;
+        const t0 = audioCtx.currentTime + (delay || 0);
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(vol || 0.1, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t0);
+        osc.stop(t0 + dur);
+      } catch (_) {}
+    }
+    function sfxKey() {
+      playTone(660, 0.11, 'triangle', 0.14, 0);
+      playTone(990, 0.18, 'triangle', 0.14, 0.09);
+      playTone(1320, 0.24, 'sine', 0.12, 0.18);
+    }
+    function sfxMark() { playTone(520, 0.08, 'sine', 0.08, 0); }
+    function sfxHint() { playTone(440, 0.12, 'sine', 0.09, 0); playTone(554, 0.16, 'sine', 0.09, 0.1); }
+    function sfxVictory() {
+      [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.25, 'triangle', 0.14, i * 0.11));
+    }
+
+    // --- Procedural Wall Textures (64x64 offscreen canvases) ---
+    // Wall types:
+    // 1: Mossy Castle Stone (NW), 2: Warm Sandstone Brick (NE)
+    // 3: Deep Slate Ruin (SW),   4: Jade Temple Stone (SE)
+    // 5: Golden Exit Gate
+    const TEX_SIZE = 64;
+    const textures = {};
+
+    function makeBrickTexture(baseRgb, mortarRgb, accentRgb, seed, isGate) {
+      const c = document.createElement('canvas');
+      c.width = TEX_SIZE;
+      c.height = TEX_SIZE;
+      const t = c.getContext('2d');
+
+      if (isGate) {
+        // Ornate Golden Exit Gate
+        t.fillStyle = '#3b240b';
+        t.fillRect(0, 0, 64, 64);
+        t.strokeStyle = '#fbbf24';
+        t.lineWidth = 4;
+        t.strokeRect(3, 3, 58, 58);
+        t.fillStyle = '#f59e0b';
+        for (let x = 10; x < 56; x += 10) t.fillRect(x, 8, 4, 48);
+        t.fillStyle = '#fef08a';
+        t.fillRect(24, 22, 16, 20);
+        t.fillStyle = '#0ea5e9';
+        t.fillRect(27, 25, 10, 14);
+        return c;
+      }
+
+      t.fillStyle = 'rgb(' + mortarRgb[0] + ',' + mortarRgb[1] + ',' + mortarRgb[2] + ')';
+      t.fillRect(0, 0, 64, 64);
+
+      let rng = seed;
+      function rand() {
+        rng = (rng * 16807) % 2147483647;
+        return (rng - 1) / 2147483646;
+      }
+
+      const rows = 4;
+      const rh = 64 / rows;
+      for (let r = 0; r < rows; r++) {
+        const offset = (r % 2) * 16;
+        for (let b = -1; b < 3; b++) {
+          const bx = b * 32 + offset;
+          const by = r * rh;
+          const shade = 0.86 + rand() * 0.26;
+          const cr = Math.min(255, Math.round(baseRgb[0] * shade));
+          const cg = Math.min(255, Math.round(baseRgb[1] * shade));
+          const cb = Math.min(255, Math.round(baseRgb[2] * shade));
+          t.fillStyle = 'rgb(' + cr + ',' + cg + ',' + cb + ')';
+          t.fillRect(bx + 1, by + 1, 30, rh - 2);
+
+          // Top highlight & bottom bevel
+          t.fillStyle = 'rgba(255,255,255,0.1)';
+          t.fillRect(bx + 1, by + 1, 30, 2);
+          t.fillStyle = 'rgba(0,0,0,0.16)';
+          t.fillRect(bx + 1, by + rh - 3, 30, 2);
+        }
+      }
+
+      // Subtle weathered speckles / moss
+      for (let i = 0; i < 90; i++) {
+        const px = Math.floor(rand() * 64);
+        const py = Math.floor(rand() * 64);
+        const useAccent = rand() < 0.25 && py > 24;
+        t.fillStyle = useAccent
+          ? 'rgba(' + accentRgb[0] + ',' + accentRgb[1] + ',' + accentRgb[2] + ',0.38)'
+          : (rand() < 0.5 ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.08)');
+        t.fillRect(px, py, 2 + Math.floor(rand() * 3), 2 + Math.floor(rand() * 2));
+      }
+      return c;
+    }
+
+    textures[1] = makeBrickTexture([118, 126, 134], [52, 58, 66], [62, 132, 74], 101, false);
+    textures[2] = makeBrickTexture([154, 114, 86], [76, 52, 38], [198, 152, 100], 202, false);
+    textures[3] = makeBrickTexture([94, 108, 132], [44, 52, 68], [72, 122, 156], 303, false);
+    textures[4] = makeBrickTexture([96, 128, 116], [42, 60, 54], [214, 174, 68], 404, false);
+    textures[5] = makeBrickTexture([240, 190, 50], [120, 80, 20], [255, 240, 150], 505, true);
+
+    // --- Complex Braided Maze Generator ---
+    let MAZE_N = 31;
+    let grid = [];
+    let visited = [];
+    let totalOpenCells = 1;
+    let visitedCount = 0;
+    let exitCell = { x: 1, y: 1 };
+    let keyItems = [];   // { x, y, collected }
+    let markers = [];    // { x, y } player-placed glowstones
+    let hintPath = [];   // array of [gx, gy]
+    let hintTimer = 0;
+    let elapsed = 0;
+    let finished = false;
+    let hintsUsed = 0;
+
+    const player = {
+      x: 1.5, y: 1.5,
+      angle: 0,
+      bob: 0,
+      moving: false,
+      sprinting: false,
+    };
+
+    function bfsDistances(startX, startY) {
+      const dist = Array.from({ length: MAZE_N }, () => new Int32Array(MAZE_N).fill(-1));
+      const parent = Array.from({ length: MAZE_N }, () => new Array(MAZE_N).fill(null));
+      const q = [[startX, startY]];
+      dist[startY][startX] = 0;
+      let head = 0;
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      while (head < q.length) {
+        const [cx, cy] = q[head++];
+        const cd = dist[cy][cx];
+        for (let i = 0; i < 4; i++) {
+          const nx = cx + dirs[i][0], ny = cy + dirs[i][1];
+          if (nx >= 0 && ny >= 0 && nx < MAZE_N && ny < MAZE_N && grid[ny][nx] === 0 && dist[ny][nx] === -1) {
+            dist[ny][nx] = cd + 1;
+            parent[ny][nx] = [cx, cy];
+            q.push([nx, ny]);
+          }
+        }
+      }
+      return { dist, parent };
+    }
+
+    function generateMaze(size) {
+      MAZE_N = size;
+      // 1..4 = wall style by quadrant, 0 = open passage
+      grid = Array.from({ length: MAZE_N }, (_, y) =>
+        Array.from({ length: MAZE_N }, (_, x) => {
+          const east = x >= MAZE_N / 2 ? 1 : 0;
+          const south = y >= MAZE_N / 2 ? 2 : 0;
+          return 1 + east + south; // 1,2,3,4 distinct architectural zones!
+        })
+      );
+      visited = Array.from({ length: MAZE_N }, () => new Uint8Array(MAZE_N));
+
+      // Iterative Randomized DFS (Recursive Backtracker) for long twisting corridors
+      const stack = [[1, 1]];
+      grid[1][1] = 0;
+      const dirs = [[0, -2], [2, 0], [0, 2], [-2, 0]];
+
+      while (stack.length > 0) {
+        const [cx, cy] = stack[stack.length - 1];
+        const neighbors = [];
+        for (let i = 0; i < 4; i++) {
+          const nx = cx + dirs[i][0], ny = cy + dirs[i][1];
+          if (nx > 0 && ny > 0 && nx < MAZE_N - 1 && ny < MAZE_N - 1 && grid[ny][nx] !== 0) {
+            neighbors.push([nx, ny, cx + dirs[i][0] / 2, cy + dirs[i][1] / 2]);
+          }
+        }
+        if (neighbors.length > 0) {
+          const pick = neighbors[Math.floor(Math.random() * neighbors.length)];
+          grid[pick[3]][pick[2]] = 0;
+          grid[pick[1]][pick[0]] = 0;
+          stack.push([pick[0], pick[1]]);
+        } else {
+          stack.pop();
+        }
+      }
+
+      // Add ~6.5% extra loops (braiding) to create deceptive intersections & multi-path complexity
+      for (let y = 2; y < MAZE_N - 2; y++) {
+        for (let x = 2; x < MAZE_N - 2; x++) {
+          if (grid[y][x] !== 0 && Math.random() < 0.065) {
+            const horizOpen = grid[y][x - 1] === 0 && grid[y][x + 1] === 0 && grid[y - 1][x] !== 0 && grid[y + 1][x] !== 0;
+            const vertOpen = grid[y - 1][x] === 0 && grid[y + 1][x] === 0 && grid[y][x - 1] !== 0 && grid[y][x + 1] !== 0;
+            if (horizOpen || vertOpen) grid[y][x] = 0;
+          }
+        }
+      }
+
+      // Count open cells & run BFS from (1,1) to place Exit at the true farthest point
+      totalOpenCells = 0;
+      const { dist } = bfsDistances(1, 1);
+      let farX = MAZE_N - 2, farY = MAZE_N - 2, maxD = -1;
+      const candidates = [];
+      for (let y = 1; y < MAZE_N - 1; y++) {
+        for (let x = 1; x < MAZE_N - 1; x++) {
+          if (grid[y][x] === 0) {
+            totalOpenCells++;
+            const d = dist[y][x];
+            if (d > maxD) { maxD = d; farX = x; farY = y; }
+            if (d > MAZE_N * 0.55) candidates.push({ x, y, d });
+          }
+        }
+      }
+      exitCell = { x: farX, y: farY };
+
+      // Mark one adjacent outer wall next to exitCell as the Golden Exit Gate texture (5)
+      const adj = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      for (let i = 0; i < 4; i++) {
+        const wx = exitCell.x + adj[i][0], wy = exitCell.y + adj[i][1];
+        if (grid[wy][wx] !== 0) { grid[wy][wx] = 5; break; }
+      }
+
+      // Place 3 Golden Keys spread far apart across different branches
+      keyItems = [];
+      candidates.sort((a, b) => b.d - a.d);
+      const shuffled = candidates.slice(0, Math.min(candidates.length, 160));
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = shuffled[i]; shuffled[i] = shuffled[j]; shuffled[j] = tmp;
+      }
+      for (let i = 0; i < shuffled.length && keyItems.length < 3; i++) {
+        const c = shuffled[i];
+        if (Math.hypot(c.x - exitCell.x, c.y - exitCell.y) < MAZE_N * 0.28) continue;
+        let tooClose = false;
+        for (let k = 0; k < keyItems.length; k++) {
+          if (Math.hypot(c.x - keyItems[k].x, c.y - keyItems[k].y) < MAZE_N * 0.3) { tooClose = true; break; }
+        }
+        if (!tooClose) keyItems.push({ x: c.x + 0.5, y: c.y + 0.5, gx: c.x, gy: c.y, collected: false });
+      }
+      // Fallback if small map
+      while (keyItems.length < 3 && shuffled.length > keyItems.length) {
+        const c = shuffled[keyItems.length];
+        keyItems.push({ x: c.x + 0.5, y: c.y + 0.5, gx: c.x, gy: c.y, collected: false });
+      }
+
+      // Reset player facing an open corridor
+      player.x = 1.5;
+      player.y = 1.5;
+      player.angle = grid[1][2] === 0 ? 0 : Math.PI / 2;
+      player.bob = 0;
+
+      markers = [];
+      hintPath = [];
+      hintTimer = 0;
+      visitedCount = 0;
+      elapsed = 0;
+      finished = false;
+      hintsUsed = 0;
+      revealAround(1, 1);
+      updateHudCounters();
+      victoryModal.classList.remove('show');
+      showToast('已生成 ' + MAZE_N + '×' + MAZE_N + ' 复杂迷宫！找齐 3 枚钥匙逃离！');
+    }
+
+    function revealAround(gx, gy) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = gx + dx, ny = gy + dy;
+          if (nx >= 0 && ny >= 0 && nx < MAZE_N && ny < MAZE_N && !visited[ny][nx]) {
+            visited[ny][nx] = 1;
+            if (grid[ny][nx] === 0) visitedCount++;
+          }
+        }
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2500);
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+      return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    }
+
+    function collectedKeyCount() {
+      let c = 0;
+      for (let i = 0; i < keyItems.length; i++) if (keyItems[i].collected) c++;
+      return c;
+    }
+
+    function updateHudCounters() {
+      const ck = collectedKeyCount();
+      keysEl.textContent = ck >= 3 ? '钥匙：3 / 3（出口已解锁！）' : '钥匙：' + ck + ' / 3';
+      const pct = Math.min(100, Math.max(1, Math.round((visitedCount / Math.max(1, totalOpenCells)) * 100)));
+      exploreEl.textContent = '探索：' + pct + '%';
+    }
+
+    function placeMarker() {
+      if (finished) return;
+      // Avoid duplicate marker in exact same spot
+      for (let i = 0; i < markers.length; i++) {
+        if (Math.hypot(markers[i].x - player.x, markers[i].y - player.y) < 0.45) {
+          markers.splice(i, 1);
+          sfxMark();
+          showToast('已收回脚下的荧光路标');
+          return;
+        }
+      }
+      markers.push({ x: player.x, y: player.y });
+      sfxMark();
+      showToast('已放置荧光路标（共 ' + markers.length + ' 枚）');
+    }
+
+    function triggerHint() {
+      if (finished) return;
+      const sx = Math.floor(player.x), sy = Math.floor(player.y);
+      const { dist, parent } = bfsDistances(sx, sy);
+
+      // Target nearest uncollected key, or exit if all 3 collected
+      let tx = exitCell.x, ty = exitCell.y, label = '黄金出口';
+      const remaining = keyItems.filter((k) => !k.collected);
+      if (remaining.length > 0) {
+        let bestD = Infinity;
+        remaining.forEach((k) => {
+          const d = dist[k.gy][k.gx];
+          if (d >= 0 && d < bestD) { bestD = d; tx = k.gx; ty = k.gy; label = '最近黄金钥匙'; }
+        });
+      }
+
+      const path = [];
+      let cur = [tx, ty];
+      while (cur && (cur[0] !== sx || cur[1] !== sy)) {
+        path.push(cur);
+        cur = parent[cur[1]][cur[0]];
+      }
+      path.reverse();
+      hintPath = path.slice(0, 18); // Show next 18 steps as glowing guide
+      hintTimer = 7.0;
+      hintsUsed++;
+      sfxHint();
+      showToast('已开启 7 秒寻路指引 → 前往「' + label + '」（距离 ' + dist[ty][tx] + ' 格）');
+    }
+
+    // --- Input Handling ---
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+      if (e.code === 'KeyF') placeMarker();
+      if (e.code === 'KeyH') triggerHint();
+      if (e.code === 'KeyM') toggleBigMap();
+      if (e.code === 'Escape' && bigModal.classList.contains('show')) toggleBigMap();
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+    window.addEventListener('blur', () => { Object.keys(keys).forEach((k) => { keys[k] = false; }); });
+
+    let dragging = false, lastX = 0;
+    canvas.addEventListener('pointerdown', (e) => {
+      ensureAudio();
+      dragging = true;
+      lastX = e.clientX;
+      if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX;
+      lastX = e.clientX;
+      player.angle += dx * 0.0055;
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      dragging = false;
+      if (canvas.releasePointerCapture && canvas.hasPointerCapture && canvas.hasPointerCapture(e.pointerId)) {
+        canvas.releasePointerCapture(e.pointerId);
+      }
+    });
+
+    const touch = { fwd: 0, turn: 0, sprint: false };
+    function bindBtn(id, down, up) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); e.stopPropagation(); ensureAudio();
+        el.classList.add('active'); down();
+      });
+      const rel = (e) => { e.preventDefault(); el.classList.remove('active'); up(); };
+      el.addEventListener('pointerup', rel);
+      el.addEventListener('pointerleave', rel);
+      el.addEventListener('pointercancel', rel);
+    }
+    bindBtn('btn-up', () => (touch.fwd = 1), () => (touch.fwd = 0));
+    bindBtn('btn-down', () => (touch.fwd = -1), () => (touch.fwd = 0));
+    bindBtn('btn-left', () => (touch.turn = -1), () => (touch.turn = 0));
+    bindBtn('btn-right', () => (touch.turn = 1), () => (touch.turn = 0));
+    bindBtn('btn-t-sprint', () => (touch.sprint = true), () => (touch.sprint = false));
+    bindBtn('btn-t-mark', () => placeMarker(), () => {});
+
+    function toggleBigMap() {
+      const open = !bigModal.classList.contains('show');
+      bigModal.classList.toggle('show', open);
+      if (open) drawMap(bctx, bigCanvas.width, bigCanvas.height, false);
+    }
+
+    document.getElementById('btn-new').addEventListener('click', () => generateMaze(parseInt(selSize.value, 10)));
+    selSize.addEventListener('change', () => generateMaze(parseInt(selSize.value, 10)));
+    document.getElementById('btn-mark').addEventListener('click', placeMarker);
+    document.getElementById('btn-hint').addEventListener('click', triggerHint);
+    document.getElementById('btn-map').addEventListener('click', toggleBigMap);
+    document.getElementById('btn-close-map').addEventListener('click', toggleBigMap);
+    document.getElementById('btn-play-again').addEventListener('click', () => generateMaze(parseInt(selSize.value, 10)));
+
+    // --- Collision Helper ---
+    function canStand(x, y) {
+      const r = 0.24;
+      const pts = [[x - r, y - r], [x + r, y - r], [x - r, y + r], [x + r, y + r]];
+      for (let i = 0; i < 4; i++) {
+        const gx = Math.floor(pts[i][0]), gy = Math.floor(pts[i][1]);
+        if (gx < 0 || gy < 0 || gx >= MAZE_N || gy >= MAZE_N || grid[gy][gx] !== 0) return false;
+      }
+      return true;
+    }
+
+    // --- Map Renderer (Minimap & Full Fog-of-War Map) ---
+    function drawMap(targetCtx, w, h, isMini) {
+      targetCtx.fillStyle = '#050811';
+      targetCtx.fillRect(0, 0, w, h);
+
+      let minX = 0, maxX = MAZE_N, minY = 0, maxY = MAZE_N;
+      if (isMini) {
+        // Zoomed local radar window (15x15 cells centered on player)
+        const half = 7;
+        const px = Math.floor(player.x), py = Math.floor(player.y);
+        minX = Math.max(0, Math.min(MAZE_N - half * 2 - 1, px - half));
+        minY = Math.max(0, Math.min(MAZE_N - half * 2 - 1, py - half));
+        maxX = Math.min(MAZE_N, minX + half * 2 + 1);
+        maxY = Math.min(MAZE_N, minY + half * 2 + 1);
+      }
+
+      const spanX = maxX - minX;
+      const spanY = maxY - minY;
+      const cellW = w / spanX;
+      const cellH = h / spanY;
+
+      for (let y = minY; y < maxY; y++) {
+        for (let x = minX; x < maxX; x++) {
+          if (!visited[y][x]) continue;
+          const sx = (x - minX) * cellW;
+          const sy = (y - minY) * cellH;
+          if (grid[y][x] === 0) {
+            targetCtx.fillStyle = '#1e293b';
+          } else if (grid[y][x] === 5) {
+            targetCtx.fillStyle = '#f59e0b';
+          } else {
+            targetCtx.fillStyle = '#64748b';
+          }
+          targetCtx.fillRect(sx, sy, cellW + 0.5, cellH + 0.5);
+        }
+      }
+
+      // Hint Path (if active)
+      if (hintTimer > 0 && hintPath.length > 0) {
+        targetCtx.fillStyle = 'rgba(56, 189, 248, 0.8)';
+        for (let i = 0; i < hintPath.length; i++) {
+          const [hx, hy] = hintPath[i];
+          if (hx >= minX && hx < maxX && hy >= minY && hy < maxY) {
+            targetCtx.beginPath();
+            targetCtx.arc((hx - minX + 0.5) * cellW, (hy - minY + 0.5) * cellH, Math.max(2, cellW * 0.24), 0, Math.PI * 2);
+            targetCtx.fill();
+          }
+        }
+      }
+
+      // Breadcrumb markers
+      targetCtx.fillStyle = '#34d399';
+      for (let i = 0; i < markers.length; i++) {
+        const mk = markers[i];
+        if (mk.x >= minX && mk.x < maxX && mk.y >= minY && mk.y < maxY) {
+          targetCtx.beginPath();
+          targetCtx.arc((mk.x - minX) * cellW, (mk.y - minY) * cellH, Math.max(2, cellW * 0.22), 0, Math.PI * 2);
+          targetCtx.fill();
+        }
+      }
+
+      // Discovered Keys
+      for (let i = 0; i < keyItems.length; i++) {
+        const k = keyItems[i];
+        if (k.collected || !visited[k.gy][k.gx]) continue;
+        if (k.x >= minX && k.x < maxX && k.y >= minY && k.y < maxY) {
+          targetCtx.fillStyle = '#fde047';
+          targetCtx.beginPath();
+          targetCtx.arc((k.x - minX) * cellW, (k.y - minY) * cellH, Math.max(3, cellW * 0.32), 0, Math.PI * 2);
+          targetCtx.fill();
+        }
+      }
+
+      // Discovered Exit
+      if (visited[exitCell.y][exitCell.x] && exitCell.x >= minX && exitCell.x < maxX && exitCell.y >= minY && exitCell.y < maxY) {
+        targetCtx.fillStyle = '#f97316';
+        targetCtx.fillRect((exitCell.x - minX + 0.15) * cellW, (exitCell.y - minY + 0.15) * cellH, cellW * 0.7, cellH * 0.7);
+      }
+
+      // Player position + facing cone
+      const px = (player.x - minX) * cellW;
+      const py = (player.y - minY) * cellH;
+      targetCtx.beginPath();
+      targetCtx.moveTo(px, py);
+      targetCtx.arc(px, py, Math.max(10, cellW * 1.4), player.angle - 0.5, player.angle + 0.5);
+      targetCtx.closePath();
+      targetCtx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+      targetCtx.fill();
+
+      targetCtx.beginPath();
+      targetCtx.arc(px, py, Math.max(3, cellW * 0.34), 0, Math.PI * 2);
+      targetCtx.fillStyle = '#38bdf8';
+      targetCtx.fill();
+      targetCtx.strokeStyle = '#ffffff';
+      targetCtx.lineWidth = 1.2;
+      targetCtx.stroke();
+    }
+
+    // --- 3D Raycasting Renderer ---
+    const FOV = Math.PI / 3; // 60 degrees
+
+    function render3D(time) {
+      const W = canvas.width;
+      const H = canvas.height;
+      const bobOffset = Math.sin(player.bob) * (player.sprinting ? 10 : 6);
+      const horizon = H * 0.5 + bobOffset;
+
+      // 1. Ceiling & Floor atmospheric gradients
+      const ceilGrad = ctx.createLinearGradient(0, 0, 0, horizon);
+      ceilGrad.addColorStop(0, '#090e1c');
+      ceilGrad.addColorStop(1, '#1a243b');
+      ctx.fillStyle = ceilGrad;
+      ctx.fillRect(0, 0, W, horizon);
+
+      const floorGrad = ctx.createLinearGradient(0, horizon, 0, H);
+      floorGrad.addColorStop(0, '#161c28');
+      floorGrad.addColorStop(1, '#3b4252');
+      ctx.fillStyle = floorGrad;
+      ctx.fillRect(0, horizon, W, H - horizon);
+
+      // 2. DDA Raycasting across columns (2px strips for ultra-smooth 60fps)
+      const stripW = Math.max(1, Math.floor(W / 420));
+      const numRays = Math.ceil(W / stripW);
+      const zBuffer = new Float32Array(numRays);
+
+      const dirX = Math.cos(player.angle);
+      const dirY = Math.sin(player.angle);
+      const planeLen = Math.tan(FOV * 0.5);
+      const planeX = -dirY * planeLen;
+      const planeY = dirX * planeLen;
+
+      for (let i = 0; i < numRays; i++) {
+        const camX = (2 * i) / numRays - 1;
+        const rayDirX = dirX + planeX * camX;
+        const rayDirY = dirY + planeY * camX;
+
+        let mapX = Math.floor(player.x);
+        let mapY = Math.floor(player.y);
+        const deltaX = rayDirX === 0 ? 1e30 : Math.abs(1 / rayDirX);
+        const deltaY = rayDirY === 0 ? 1e30 : Math.abs(1 / rayDirY);
+
+        let stepX, stepY, sideDistX, sideDistY;
+        if (rayDirX < 0) { stepX = -1; sideDistX = (player.x - mapX) * deltaX; }
+        else { stepX = 1; sideDistX = (mapX + 1.0 - player.x) * deltaX; }
+        if (rayDirY < 0) { stepY = -1; sideDistY = (player.y - mapY) * deltaY; }
+        else { stepY = 1; sideDistY = (mapY + 1.0 - player.y) * deltaY; }
+
+        let hit = 0, side = 0, steps = 0;
+        while (hit === 0 && steps < 64) {
+          steps++;
+          if (sideDistX < sideDistY) {
+            sideDistX += deltaX; mapX += stepX; side = 0;
+          } else {
+            sideDistY += deltaY; mapY += stepY; side = 1;
+          }
+          if (mapX < 0 || mapY < 0 || mapX >= MAZE_N || mapY >= MAZE_N) { hit = 1; break; }
+          if (grid[mapY][mapX] > 0) hit = grid[mapY][mapX];
+        }
+
+        const perpDist = Math.max(0.08, side === 0 ? (sideDistX - deltaX) : (sideDistY - deltaY));
+        zBuffer[i] = perpDist;
+
+        const lineH = Math.floor((H * 1.05) / perpDist);
+        const drawStart = Math.floor(horizon - lineH * 0.5);
+
+        // Exact texture X coordinate
+        let wallX = side === 0 ? (player.y + perpDist * rayDirY) : (player.x + perpDist * rayDirX);
+        wallX -= Math.floor(wallX);
+        let texX = Math.floor(wallX * TEX_SIZE);
+        if ((side === 0 && rayDirX > 0) || (side === 1 && rayDirY < 0)) texX = TEX_SIZE - texX - 1;
+
+        const tex = textures[hit] || textures[1];
+        const sx = i * stripW;
+        ctx.drawImage(tex, texX, 0, 1, TEX_SIZE, sx, drawStart, stripW, lineH);
+
+        // Side shading + distance fog
+        const fog = Math.min(0.88, (perpDist / 14.5) + (side === 1 ? 0.18 : 0));
+        if (fog > 0.02) {
+          ctx.fillStyle = 'rgba(10, 14, 26,' + fog.toFixed(3) + ')';
+          ctx.fillRect(sx, drawStart, stripW, lineH);
+        }
+      }
+
+      // 3. Render 3D Sprites (Keys, Breadcrumb Glowstones, Exit Beacon, Hint Orbs)
+      const sprites = [];
+      for (let i = 0; i < keyItems.length; i++) {
+        const k = keyItems[i];
+        if (!k.collected) sprites.push({ x: k.x, y: k.y, type: 'key' });
+      }
+      for (let i = 0; i < markers.length; i++) {
+        sprites.push({ x: markers[i].x, y: markers[i].y, type: 'mark' });
+      }
+      sprites.push({ x: exitCell.x + 0.5, y: exitCell.y + 0.5, type: 'exit' });
+      if (hintTimer > 0) {
+        for (let i = 0; i < hintPath.length; i++) {
+          sprites.push({ x: hintPath[i][0] + 0.5, y: hintPath[i][1] + 0.5, type: 'hint' });
+        }
+      }
+
+      // Compute distance & sort farthest -> nearest
+      sprites.forEach((sp) => {
+        sp.dx = sp.x - player.x;
+        sp.dy = sp.y - player.y;
+        sp.dist = Math.hypot(sp.dx, sp.dy);
+      });
+      sprites.sort((a, b) => b.dist - a.dist);
+
+      const invDet = 1.0 / (planeX * dirY - dirX * planeY);
+      for (let s = 0; s < sprites.length; s++) {
+        const sp = sprites[s];
+        if (sp.dist < 0.25 || sp.dist > 18) continue;
+
+        const transformX = invDet * (dirY * sp.dx - dirX * sp.dy);
+        const transformY = invDet * (-planeY * sp.dx + planeX * sp.dy);
+        if (transformY <= 0.2) continue;
+
+        const screenX = Math.floor((W * 0.5) * (1 + transformX / transformY));
+        const rayIdx = Math.floor(screenX / stripW);
+        if (rayIdx < 0 || rayIdx >= numRays || transformY >= zBuffer[rayIdx] + 0.15) continue;
+
+        const scale = (H * 0.9) / transformY;
+        if (sp.type === 'key') {
+          const floatY = Math.sin(time * 4 + sp.x) * scale * 0.08;
+          const cy = horizon + scale * 0.05 + floatY;
+          const r = Math.max(4, scale * 0.18);
+          // Golden glowing crystal/key
+          ctx.beginPath();
+          ctx.arc(screenX, cy, r * 1.45, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(screenX, cy - r);
+          ctx.lineTo(screenX + r * 0.72, cy);
+          ctx.lineTo(screenX, cy + r);
+          ctx.lineTo(screenX - r * 0.72, cy);
+          ctx.closePath();
+          ctx.fillStyle = '#fde047';
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = Math.max(1, r * 0.12);
+          ctx.stroke();
+        } else if (sp.type === 'mark') {
+          const cy = horizon + scale * 0.42;
+          const r = Math.max(3, scale * 0.1);
+          ctx.beginPath();
+          ctx.arc(screenX, cy, r * 1.6, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(52, 211, 153, 0.28)';
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(screenX, cy, r, 0, Math.PI * 2);
+          ctx.fillStyle = '#34d399';
+          ctx.fill();
+        } else if (sp.type === 'hint') {
+          const cy = horizon + scale * 0.36 + Math.sin(time * 5 + sp.x) * scale * 0.04;
+          const r = Math.max(2.5, scale * 0.08);
+          ctx.beginPath();
+          ctx.arc(screenX, cy, r * 1.8, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(screenX, cy, r, 0, Math.PI * 2);
+          ctx.fillStyle = '#bae6fd';
+          ctx.fill();
+        } else if (sp.type === 'exit') {
+          const unlocked = collectedKeyCount() >= 3;
+          const cy = horizon;
+          const r = Math.max(6, scale * 0.3);
+          ctx.beginPath();
+          ctx.arc(screenX, cy, r * (1.1 + Math.sin(time * 4) * 0.1), 0, Math.PI * 2);
+          ctx.fillStyle = unlocked ? 'rgba(56, 189, 248, 0.4)' : 'rgba(245, 158, 11, 0.25)';
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(screenX, cy, r * 0.55, 0, Math.PI * 2);
+          ctx.fillStyle = unlocked ? '#7dd3fc' : '#fbbf24';
+          ctx.fill();
+        }
+      }
+    }
+
+    // --- Main Loop ---
+    generateMaze(31);
+    let lastTime = performance.now();
+
+    function frame(now) {
+      requestAnimationFrame(frame);
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      const time = now / 1000;
+
+      if (!finished) {
+        elapsed += dt;
+        timerEl.textContent = formatTime(elapsed);
+      }
+      if (hintTimer > 0) hintTimer = Math.max(0, hintTimer - dt);
+
+      // Turn
+      let turn = touch.turn;
+      if (keys['ArrowLeft'] || keys['KeyQ']) turn -= 1;
+      if (keys['ArrowRight'] || keys['KeyE']) turn += 1;
+      player.angle += turn * 2.4 * dt;
+
+      // Move
+      let fwd = touch.fwd, strafe = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) fwd += 1;
+      if (keys['KeyS'] || keys['ArrowDown']) fwd -= 1;
+      if (keys['KeyD']) strafe += 1;
+      if (keys['KeyA']) strafe -= 1;
+
+      player.sprinting = Boolean(keys['ShiftLeft'] || keys['ShiftRight'] || touch.sprint);
+      const len = Math.hypot(fwd, strafe);
+      player.moving = len > 0.01 && !bigModal.classList.contains('show') && !finished;
+
+      if (player.moving) {
+        const nf = fwd / len, ns = strafe / len;
+        const speed = player.sprinting ? 4.8 : 2.9;
+        const cosA = Math.cos(player.angle), sinA = Math.sin(player.angle);
+        const mx = (cosA * nf - sinA * ns) * speed * dt;
+        const my = (sinA * nf + cosA * ns) * speed * dt;
+
+        // Axis-separated sliding collision
+        if (canStand(player.x + mx, player.y)) player.x += mx;
+        if (canStand(player.x, player.y + my)) player.y += my;
+
+        player.bob += dt * (player.sprinting ? 14 : 9.5);
+        revealAround(Math.floor(player.x), Math.floor(player.y));
+        updateHudCounters();
+      }
+
+      // Check Key Pickups
+      for (let i = 0; i < keyItems.length; i++) {
+        const k = keyItems[i];
+        if (!k.collected && Math.hypot(player.x - k.x, player.y - k.y) < 0.6) {
+          k.collected = true;
+          sfxKey();
+          updateHudCounters();
+          const ck = collectedKeyCount();
+          if (ck >= 3) showToast('集齐 3 枚黄金钥匙！快去寻找黄金传送门逃离！');
+          else showToast('获得黄金钥匙（' + ck + ' / 3）！');
+        }
+      }
+
+      // Check Exit Portal
+      if (!finished && Math.hypot(player.x - (exitCell.x + 0.5), player.y - (exitCell.y + 0.5)) < 0.65) {
+        if (collectedKeyCount() >= 3) {
+          finished = true;
+          sfxVictory();
+          const pct = Math.min(100, Math.round((visitedCount / Math.max(1, totalOpenCells)) * 100));
+          victoryText.textContent =
+            '迷宫规模：' + MAZE_N + ' × ' + MAZE_N +
+            '\n通关用时：' + formatTime(elapsed) +
+            '\n地图探索度：' + pct + '%' +
+            '\n放置路标：' + markers.length + ' 枚 ｜ 使用提示：' + hintsUsed + ' 次';
+          victoryModal.classList.add('show');
+        } else {
+          showToast('这是黄金出口！还需要找齐剩余的 ' + (3 - collectedKeyCount()) + ' 枚黄金钥匙才能开启！');
+        }
+      }
+
+      render3D(time);
+      drawMap(mctx, miniCanvas.width, miniCanvas.height, true);
+    }
+
+    requestAnimationFrame(frame);
+  })();
+  </script>
+</body>
+</html>
