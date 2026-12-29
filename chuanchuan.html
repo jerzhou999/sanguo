@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>经典串串烧 · 接食材三消</title>
+<style>
+  :root {
+    --gold: #ffd479;
+    --cream: #fff4e0;
+    --muted: #cbb294;
+    --wood: linear-gradient(180deg, #4f2c18 0%, #2a150a 100%);
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: radial-gradient(circle at 50% 20%, #3a1c11 0%, #140906 100%);
+    color: var(--cream);
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    overflow: hidden;
+    touch-action: none;
+  }
+
+  .wrap {
+    display: flex; flex-direction: column;
+    height: 100%; max-width: 620px; margin: 0 auto;
+    box-shadow: 0 0 40px rgba(0,0,0,0.85);
+    background: #1b0e09;
+    position: relative;
+  }
+
+  .topbar {
+    background: var(--wood);
+    border-bottom: 2px solid #c98a3a;
+    padding: 8px 12px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; flex-shrink: 0; z-index: 10;
+  }
+  .title-box { display: flex; align-items: center; gap: 8px; }
+  .lantern {
+    width: 28px; height: 32px; border-radius: 13px;
+    background: radial-gradient(circle at 35% 35%, #ff9b66, #d9261c 70%, #7a0f0a);
+    border: 2px solid var(--gold);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 14px; color: #ffe7a3;
+    box-shadow: 0 0 10px rgba(255, 100, 40, 0.7);
+  }
+  .title-txt { font-size: 17px; font-weight: 800; color: var(--gold); }
+
+  .hud { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .pill {
+    background: rgba(0,0,0,0.45);
+    border: 1px solid rgba(255,212,121,0.35);
+    border-radius: 16px; padding: 3px 9px;
+    font-size: 12px;
+  }
+  .pill b { color: var(--gold); font-size: 13.5px; }
+  .icon-btn {
+    cursor: pointer;
+    border: 1px solid #c98a3a;
+    background: linear-gradient(180deg, #69391c, #3b1e0d);
+    color: var(--gold); border-radius: 6px;
+    padding: 4px 8px; font-size: 12px; font-weight: 700;
+  }
+  .icon-btn:hover { border-color: #ffe6a0; }
+
+  .stage {
+    flex: 1; position: relative; min-height: 0; overflow: hidden;
+  }
+  canvas {
+    width: 100%; height: 100%; display: block; cursor: none;
+  }
+
+  /* Overlay (Start / Pause / Game Over) */
+  .overlay {
+    position: absolute; inset: 0;
+    background: rgba(14, 6, 3, 0.78);
+    backdrop-filter: blur(3px);
+    display: flex; align-items: center; justify-content: center;
+    padding: 18px; z-index: 20;
+  }
+  .overlay.hidden { display: none; }
+  .card {
+    background: linear-gradient(180deg, #3c2112 0%, #201008 100%);
+    border: 2px solid var(--gold);
+    border-radius: 14px;
+    max-width: 390px; width: 100%;
+    padding: 22px 22px 20px; text-align: center;
+    box-shadow: 0 18px 46px rgba(0,0,0,0.85);
+  }
+  .card h2 { margin: 0 0 10px; color: var(--gold); font-size: 26px; }
+  .card p { margin: 6px 0; font-size: 13.5px; color: var(--cream); line-height: 1.65; }
+  .rules {
+    text-align: left;
+    background: rgba(0,0,0,0.34);
+    border: 1px solid rgba(255,212,121,0.28);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin: 12px 0 16px;
+    font-size: 12.5px; color: #f2dec0; line-height: 1.7;
+  }
+  .big-btn {
+    cursor: pointer;
+    border: 2px solid #ffd479;
+    background: linear-gradient(180deg, #e55422 0%, #992409 100%);
+    color: #fff6e0;
+    padding: 11px 32px;
+    border-radius: 10px;
+    font-size: 17px; font-weight: 800;
+    letter-spacing: 2px;
+    box-shadow: 0 4px 14px rgba(229,84,34,0.45);
+    transition: transform 0.14s;
+  }
+  .big-btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
+  .big-btn:active { transform: translateY(0); }
+
+  .score-big {
+    font-size: 40px; font-weight: 900; color: #ffe07d;
+    margin: 6px 0; text-shadow: 0 3px 10px rgba(255,120,30,0.6);
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="topbar">
+    <div class="title-box">
+      <div class="lantern">串</div>
+      <div class="title-txt">经典串串烧</div>
+    </div>
+    <div class="hud">
+      <div class="pill">分 <b id="ui-score">0</b></div>
+      <div class="pill">Lv.<b id="ui-lv">1</b></div>
+      <div class="pill">签 <b id="ui-cap">0/8</b></div>
+      <div class="pill">最高 <b id="ui-best">0</b></div>
+      <button class="icon-btn" id="btn-pause" onclick="togglePause()">⏸</button>
+      <button class="icon-btn" id="btn-sfx" onclick="toggleSfx()">🔊</button>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="game"></canvas>
+
+    <!-- Start / Game Over Overlay -->
+    <div id="overlay" class="overlay">
+      <div class="card" id="card-content">
+        <h2>🔥 经典串串烧</h2>
+        <p>左右移动竹签接住掉落的烧烤食材！</p>
+        <div class="rules">
+          <div>🍢 <b>三消规则</b>：竹签上<b>连续 3 个或以上相同食材</b>自动滋啦消除并加分（触发连锁分更高！）。</div>
+          <div>⚠️ <b>失败条件</b>：竹签最多串 <b>8 个</b>食材，串满且无法消除就输了！</div>
+          <div>🌶️ <b>秘制辣椒</b>：接住可瞬间清空最上面 3 个食材救场！</div>
+          <div>🧊 <b>冰镇啤酒</b>：接住可让食材减速 6 秒！</div>
+          <div>🎮 <b>操作方式</b>：鼠标左右移动 / 手指滑动 / 方向键 `← →` 或 `A D`。</div>
+        </div>
+        <button class="big-btn" onclick="startGame()">开 始 撸 串</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== CONFIG & FOOD TYPES ====================
+const W = 540, H = 760;
+const MAX_STACK = 8;
+const ITEM_H = 34;      // vertical spacing on skewer
+const ITEM_R = 24;      // collision radius
+const HANDLE_Y = H - 36;
+const STICK_LEN = MAX_STACK * ITEM_H + 44; // stick tip height above handle
+
+const FOOD_TYPES = [
+  { id: 'lamb',     name: '羊肉',   c1: '#c74f22', c2: '#ff8a4c', stroke: '#521b07' },
+  { id: 'shrimp',   name: '大虾',   c1: '#ff6430', c2: '#ffc499', stroke: '#7a1f08' },
+  { id: 'corn',     name: '玉米',   c1: '#f2b51d', c2: '#ffeb85', stroke: '#7a4c05' },
+  { id: 'sausage',  name: '脆肠',   c1: '#d93226', c2: '#ff8e80', stroke: '#5c0d08' },
+  { id: 'pepper',   name: '青椒',   c1: '#2ea34c', c2: '#7ce896', stroke: '#0f471d' },
+  { id: 'mushroom', name: '香菇',   c1: '#8c5832', c2: '#d4a373', stroke: '#3a1f0c' },
+  { id: 'ricecake', name: '年糕',   c1: '#fff1d0', c2: '#ffcf70', stroke: '#8f5d2c' }
+];
+
+// ==================== WEB AUDIO SFX ====================
+const SFX = {
+  on: true, ctx: null,
+  init() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) this.ctx = new AC();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  },
+  tone(freq, dur, type='triangle', vol=0.14, to=null) {
+    if (!this.on) return;
+    this.init();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(this.ctx.destination);
+    o.start(t); o.stop(t + dur);
+  },
+  poke()  { this.tone(320, 0.07, 'sine', 0.16, 560); },
+  clear(chain) {
+    const b = 460 + Math.min(chain, 6) * 80;
+    [b, b*1.25, b*1.5].forEach((f,i) => setTimeout(() => this.tone(f, 0.2, 'triangle', 0.17), i*65));
+  },
+  power() {
+    [520, 680, 920].forEach((f,i) => setTimeout(() => this.tone(f, 0.18, 'sine', 0.16), i*60));
+  },
+  over()  {
+    [320, 260, 200, 140].forEach((f,i) => setTimeout(() => this.tone(f, 0.26, 'sawtooth', 0.12), i*110));
+  }
+};
+
+function toggleSfx() {
+  SFX.on = !SFX.on;
+  document.getElementById('btn-sfx').textContent = SFX.on ? '🔊' : '🔇';
+}
+
+// ==================== GAME STATE ====================
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+let G = {
+  running: false,
+  paused: false,
+  gameOver: false,
+  score: 0,
+  best: Number(localStorage.getItem('chuanchuan_arcade_best') || 0),
+  level: 1,
+  clearedTotal: 0,
+  skewerX: W / 2,
+  targetX: W / 2,
+  stack: [],       // array of { typeIdx, bounce }
+  falling: [],     // { x, y, vy, rot, vrot, kind: 'food'|'chili'|'beer', typeIdx }
+  particles: [],
+  floats: [],
+  embers: Array.from({length: 22}, () => ({
+    x: Math.random() * W, y: H - Math.random() * 140,
+    vy: 18 + Math.random() * 28, r: 1.5 + Math.random() * 2.5, a: Math.random()
+  })),
+  spawnTimer: 0.6,
+  slowTimer: 0,
+  shake: 0,
+  keys: { left: false, right: false }
+};
+
+document.getElementById('ui-best').textContent = G.best;
+
+function startGame() {
+  SFX.init();
+  G.running = true;
+  G.paused = false;
+  G.gameOver = false;
+  G.score = 0;
+  G.level = 1;
+  G.clearedTotal = 0;
+  G.skewerX = W / 2;
+  G.targetX = W / 2;
+  G.stack = [];
+  G.falling = [];
+  G.particles = [];
+  G.floats = [];
+  G.spawnTimer = 0.45;
+  G.slowTimer = 0;
+  G.shake = 0;
+  document.getElementById('overlay').classList.add('hidden');
+  document.getElementById('btn-pause').textContent = '⏸';
+  updateHud();
+}
+
+function togglePause() {
+  if (!G.running || G.gameOver) return;
+  G.paused = !G.paused;
+  document.getElementById('btn-pause').textContent = G.paused ? '▶' : '⏸';
+  if (G.paused) {
+    showOverlay(`
+      <h2>⏸ 游戏暂停</h2>
+      <p>当前得分：<b>${G.score}</b> · 第 ${G.level} 级</p>
+      <div style="margin-top:16px;display:flex;gap:10px;justify-content:center;">
+        <button class="big-btn" onclick="togglePause()">继续撸串</button>
+      </div>
+    `);
+  } else {
+    document.getElementById('overlay').classList.add('hidden');
+  }
+}
+
+function showOverlay(html) {
+  document.getElementById('card-content').innerHTML = html;
+  document.getElementById('overlay').classList.remove('hidden');
+}
+
+function triggerGameOver() {
+  G.gameOver = true;
+  G.running = false;
+  SFX.over();
+  if (G.score > G.best) {
+    G.best = G.score;
+    localStorage.setItem('chuanchuan_arcade_best', String(G.best));
+  }
+  updateHud();
+  showOverlay(`
+    <h2>🍢 签子串满啦！</h2>
+    <div class="score-big">${G.score}</div>
+    <p>最高纪录：<b>${G.best}</b> &nbsp;|&nbsp; 共消掉 <b>${G.clearedTotal}</b> 个食材</p>
+    <p style="color:#ffb380;font-size:12.5px;">小技巧：刻意避开杂色食材，凑齐 3 个连续相同即可消除！</p>
+    <div style="margin-top:16px;">
+      <button class="big-btn" onclick="startGame()">再 来 一 局</button>
+    </div>
+  `);
+}
+
+function updateHud() {
+  document.getElementById('ui-score').textContent = G.score;
+  document.getElementById('ui-lv').textContent = G.level;
+  const capEl = document.getElementById('ui-cap');
+  capEl.textContent = `${G.stack.length}/${MAX_STACK}`;
+  capEl.style.color = G.stack.length >= MAX_STACK - 1 ? '#ff5940' : '#ffd479';
+  document.getElementById('ui-best').textContent = G.best;
+}
+
+// ==================== INPUT HANDLING (MOUSE / TOUCH / KEYBOARD) ====================
+function pointerToCanvasX(clientX) {
+  const rect = canvas.getBoundingClientRect();
+  return ((clientX - rect.left) / rect.width) * W;
+}
+
+canvas.addEventListener('mousemove', (e) => {
+  if (!G.running || G.paused) return;
+  G.targetX = Math.max(36, Math.min(W - 36, pointerToCanvasX(e.clientX)));
+});
+canvas.addEventListener('touchstart', (e) => {
+  if (!G.running || G.paused) return;
+  G.targetX = Math.max(36, Math.min(W - 36, pointerToCanvasX(e.touches[0].clientX)));
+}, { passive: true });
+canvas.addEventListener('touchmove', (e) => {
+  if (!G.running || G.paused) return;
+  e.preventDefault();
+  G.targetX = Math.max(36, Math.min(W - 36, pointerToCanvasX(e.touches[0].clientX)));
+}, { passive: false });
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') G.keys.left = true;
+  if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') G.keys.right = true;
+  if (e.key === ' ' || e.key === 'Escape') { if (G.running) togglePause(); }
+});
+window.addEventListener('keyup', (e) => {
+  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') G.keys.left = false;
+  if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') G.keys.right = false;
+});
+
+// ==================== GAME LOGIC ====================
+function getStackItemY(index) {
+  return HANDLE_Y - 38 - index * ITEM_H;
+}
+function getCatchY() {
+  return getStackItemY(G.stack.length);
+}
+
+function spawnFalling() {
+  const unlockedTypes = Math.min(FOOD_TYPES.length, 4 + Math.floor((G.level - 1) / 2));
+  const x = 42 + Math.random() * (W - 84);
+  const baseSpd = 155 + (G.level - 1) * 22 + Math.random() * 55;
+
+  // Special power-up chance (~9% when stack >= 3)
+  let kind = 'food';
+  let typeIdx = Math.floor(Math.random() * unlockedTypes);
+  const r = Math.random();
+  if (G.stack.length >= 4 && r < 0.07) {
+    kind = 'chili';
+  } else if (r >= 0.07 && r < 0.115) {
+    kind = 'beer';
+  } else if (G.stack.length > 0 && Math.random() < 0.28) {
+    // Slightly bias toward top item on skewer for fun flow!
+    typeIdx = G.stack[G.stack.length - 1].typeIdx;
+  }
+
+  G.falling.push({
+    x, y: -30, vy: baseSpd,
+    rot: (Math.random() - 0.5) * 0.4,
+    vrot: (Math.random() - 0.5) * 1.4,
+    kind, typeIdx
+  });
+}
+
+function spawnParticles(x, y, color, count=14) {
+  for (let i = 0; i < count; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 60 + Math.random() * 190;
+    G.particles.push({
+      x, y, vx: Math.cos(ang)*spd, vy: Math.sin(ang)*spd - 40,
+      r: 3 + Math.random() * 4, color, life: 0.55 + Math.random() * 0.3
+    });
+  }
+}
+
+function addFloat(x, y, text, color='#ffe27a', size=22) {
+  G.floats.push({ x, y, text, color, size, life: 0.95 });
+}
+
+function resolveMatches() {
+  let chain = 0;
+  let found = true;
+  while (found) {
+    found = false;
+    let i = 0;
+    while (i < G.stack.length) {
+      let j = i + 1;
+      while (j < G.stack.length && G.stack[j].typeIdx === G.stack[i].typeIdx) j++;
+      const runLen = j - i;
+      if (runLen >= 3) {
+        chain++;
+        found = true;
+        const food = FOOD_TYPES[G.stack[i].typeIdx];
+        const midY = getStackItemY(i + (runLen - 1) / 2);
+        for (let k = i; k < j; k++) {
+          spawnParticles(G.skewerX, getStackItemY(k), food.c2, 12);
+          spawnParticles(G.skewerX, getStackItemY(k), '#ffe680', 6);
+        }
+        G.stack.splice(i, runLen);
+        const pts = runLen * 100 * chain;
+        G.score += pts;
+        G.clearedTotal += runLen;
+        G.level = 1 + Math.floor(G.score / 1200);
+        G.shake = Math.max(G.shake, 7 + chain * 3);
+        SFX.clear(chain);
+        const label = chain > 1 ? `🔥 ${chain}连消! +${pts}` : `✨ ${food.name}×${runLen} +${pts}`;
+        addFloat(G.skewerX, midY - 12, label, chain > 1 ? '#ff9944' : '#ffe37e', chain > 1 ? 25 : 21);
+        break; // Re-scan from bottom after splice for chain reactions
+      }
+      i = j;
+    }
+  }
+}
+
+function update(dt) {
+  // Always animate charcoal embers
+  G.embers.forEach(e => {
+    e.y -= e.vy * dt;
+    e.x += Math.sin(e.y * 0.05) * 12 * dt;
+    if (e.y < H - 180) { e.y = H + 5; e.x = Math.random() * W; }
+  });
+
+  if (!G.running || G.paused || G.gameOver) return;
+
+  if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 26);
+  if (G.slowTimer > 0) G.slowTimer = Math.max(0, G.slowTimer - dt);
+
+  // Keyboard movement
+  if (G.keys.left) G.targetX -= 460 * dt;
+  if (G.keys.right) G.targetX += 460 * dt;
+  G.targetX = Math.max(36, Math.min(W - 36, G.targetX));
+  G.skewerX += (G.targetX - G.skewerX) * Math.min(1, dt * 22);
+
+  // Bounce decay on stacked items
+  G.stack.forEach(it => { if (it.bounce > 0) it.bounce = Math.max(0, it.bounce - dt * 5); });
+
+  // Spawn falling items
+  const speedScale = G.slowTimer > 0 ? 0.5 : 1;
+  G.spawnTimer -= dt * speedScale;
+  if (G.spawnTimer <= 0) {
+    spawnFalling();
+    const interval = Math.max(0.36, 0.98 - (G.level - 1) * 0.065);
+    G.spawnTimer = interval * (0.78 + Math.random() * 0.44);
+  }
+
+  // Update falling items & check catch on skewer tip / top of stack
+  const catchY = getCatchY();
+  const tipTopY = HANDLE_Y - STICK_LEN;
+
+  for (let i = G.falling.length - 1; i >= 0; i--) {
+    const f = G.falling[i];
+    f.y += f.vy * speedScale * dt;
+    f.rot += f.vrot * dt;
+
+    // Collision: horizontally near skewer AND vertically hitting between tip and catchY
+    if (Math.abs(f.x - G.skewerX) < 34 && f.y >= tipTopY - 8 && f.y <= catchY + 20) {
+      G.falling.splice(i, 1);
+
+      if (f.kind === 'chili') {
+        SFX.power();
+        const removed = Math.min(3, G.stack.length);
+        for (let k = 0; k < removed; k++) {
+          const yPos = getStackItemY(G.stack.length - 1);
+          spawnParticles(G.skewerX, yPos, '#ff5522', 14);
+          G.stack.pop();
+        }
+        G.score += 150;
+        G.shake = 10;
+        addFloat(G.skewerX, catchY - 20, removed ? `🌶️ 爆辣清串 -${removed}!` : '🌶️ 秘制辣椒 +150', '#ff7043', 22);
+        resolveMatches();
+        updateHud();
+        continue;
+      }
+
+      if (f.kind === 'beer') {
+        SFX.power();
+        G.slowTimer = 6.0;
+        G.score += 100;
+        spawnParticles(G.skewerX, catchY, '#7be3ff', 16);
+        addFloat(G.skewerX, catchY - 20, '🧊 冰镇减速 6秒!', '#7be3ff', 22);
+        updateHud();
+        continue;
+      }
+
+      // Normal food item
+      G.stack.push({ typeIdx: f.typeIdx, bounce: 1 });
+      SFX.poke();
+      spawnParticles(G.skewerX, catchY, FOOD_TYPES[f.typeIdx].c2, 6);
+
+      // Check 3+ match immediately (even if it just hit slot #8, clearing saves you!)
+      resolveMatches();
+      updateHud();
+
+      if (G.stack.length >= MAX_STACK) {
+        triggerGameOver();
+        return;
+      }
+      continue;
+    }
+
+    if (f.y > H + 40) G.falling.splice(i, 1);
+  }
+
+  // Particles
+  for (let i = G.particles.length - 1; i >= 0; i--) {
+    const p = G.particles[i];
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 320 * dt;
+    p.life -= dt;
+    if (p.life <= 0) G.particles.splice(i, 1);
+  }
+
+  // Floats
+  for (let i = G.floats.length - 1; i >= 0; i--) {
+    G.floats[i].y -= 48 * dt;
+    G.floats[i].life -= dt;
+    if (G.floats[i].life <= 0) G.floats.splice(i, 1);
+  }
+}
+
+// ==================== DRAWING ====================
+function drawFood(ctx, x, y, typeIdx, scale=1, rot=0) {
+  const f = FOOD_TYPES[typeIdx];
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.scale(scale, scale);
+
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = f.stroke;
+
+  if (f.id === 'lamb') {
+    ctx.fillStyle = f.c1;
+    ctx.beginPath(); ctx.roundRect(-24, -15, 48, 30, 9); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = f.c2;
+    ctx.beginPath(); ctx.roundRect(-20, -12, 40, 11, 5); ctx.fill();
+    // Cumin & grill marks
+    ctx.fillStyle = '#ffe380';
+    [[-10,-2],[6,4],[14,-4],[-4,7]].forEach(([cx,cy]) => { ctx.beginPath(); ctx.arc(cx,cy,2,0,Math.PI*2); ctx.fill(); });
+  } else if (f.id === 'shrimp') {
+    ctx.fillStyle = f.c1;
+    ctx.beginPath(); ctx.ellipse(-2, 0, 23, 15, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = f.c2;
+    ctx.beginPath(); ctx.ellipse(-3, -5, 16, 6, 0, 0, Math.PI*2); ctx.fill();
+    // Tail
+    ctx.fillStyle = '#e03616';
+    ctx.beginPath(); ctx.moveTo(19, 0); ctx.lineTo(30, -8); ctx.lineTo(28, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // Stripes
+    ctx.strokeStyle = '#9e2307'; ctx.lineWidth = 2;
+    [-10, 0, 10].forEach(sx => { ctx.beginPath(); ctx.moveTo(sx, -13); ctx.lineTo(sx-2, 13); ctx.stroke(); });
+  } else if (f.id === 'corn') {
+    ctx.fillStyle = f.c1;
+    ctx.beginPath(); ctx.roundRect(-23, -15, 46, 30, 10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = f.c2;
+    ctx.beginPath(); ctx.roundRect(-19, -12, 38, 10, 5); ctx.fill();
+    ctx.strokeStyle = '#b5740a'; ctx.lineWidth = 1.6;
+    [-12, -3, 6, 15].forEach(gx => { ctx.beginPath(); ctx.moveTo(gx, -14); ctx.lineTo(gx, 14); ctx.stroke(); });
+    [-4, 5].forEach(gy => { ctx.beginPath(); ctx.moveTo(-22, gy); ctx.lineTo(22, gy); ctx.stroke(); });
+  } else if (f.id === 'sausage') {
+    ctx.fillStyle = f.c1;
+    ctx.beginPath(); ctx.roundRect(-26, -13, 52, 26, 13); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = f.c2;
+    ctx.beginPath(); ctx.roundRect(-20, -9, 40, 6, 3); ctx.fill();
+    ctx.strokeStyle = '#ffc170'; ctx.lineWidth = 2.2;
+    [-12, 0, 12].forEach(sx => { ctx.beginPath(); ctx.moveTo(sx+2, -11); ctx.lineTo(sx-3, 11); ctx.stroke(); });
+  } else if (f.id === 'pepper') {
+    ctx.fillStyle = f.c1;
+    ctx.beginPath(); ctx.roundRect(-22, -14, 44, 28, 12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = f.c2;
+    ctx.beginPath(); ctx.roundRect(-17, -10, 34, 8, 4); ctx.fill();
+  } else if (f.id === 'mushroom') {
+    ctx.fillStyle = f.c1;
+    ctx.beginPath(); ctx.ellipse(0, 2, 24, 14, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = f.c2;
+    ctx.strokeStyle = '#fff0cc'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-9, -6); ctx.lineTo(9, 4); ctx.moveTo(9, -6); ctx.lineTo(-9, 4); ctx.stroke();
+  } else {
+    // ricecake
+    ctx.fillStyle = f.c1;
+    ctx.beginPath(); ctx.roundRect(-23, -14, 46, 28, 8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = f.c2;
+    ctx.beginPath(); ctx.roundRect(-18, -10, 36, 18, 5); ctx.fill();
+    ctx.strokeStyle = '#cc4624'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(-14, -4); ctx.quadraticCurveTo(0, 3, 14, -4); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawPowerUp(ctx, f) {
+  ctx.save();
+  ctx.translate(f.x, f.y);
+  ctx.rotate(f.rot);
+  const isChili = f.kind === 'chili';
+  const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 30);
+  glow.addColorStop(0, isChili ? 'rgba(255,90,30,0.9)' : 'rgba(90,210,255,0.9)');
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(0, 0, 30, 0, Math.PI*2); ctx.fill();
+
+  ctx.fillStyle = isChili ? '#d9261c' : '#1b85c9';
+  ctx.strokeStyle = '#fff3cc'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+
+  ctx.font = '20px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(isChili ? '🌶️' : '🧊', 0, 1);
+  ctx.restore();
+}
+
+function draw(ts) {
+  const wrap = document.getElementById('stage');
+  const dpr = window.devicePixelRatio || 1;
+  const cw = wrap.clientWidth, ch = wrap.clientHeight;
+  if (canvas.width !== Math.floor(cw * dpr) || canvas.height !== Math.floor(ch * dpr)) {
+    canvas.width = Math.floor(cw * dpr);
+    canvas.height = Math.floor(ch * dpr);
+  }
+  ctx.setTransform(dpr * (cw / W), 0, 0, dpr * (ch / H), 0, 0);
+
+  ctx.save();
+  if (G.shake > 0) ctx.translate((Math.random()-0.5)*G.shake, (Math.random()-0.5)*G.shake);
+
+  // Night BBQ background
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, G.slowTimer > 0 ? '#112233' : '#1f100b');
+  bg.addColorStop(0.75, '#2f150d');
+  bg.addColorStop(1, '#521b0c');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Grill grates at bottom
+  ctx.fillStyle = 'rgba(255, 85, 25, 0.22)';
+  ctx.fillRect(0, H - 56, W, 56);
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 4;
+  for (let x = 20; x < W; x += 28) {
+    ctx.beginPath(); ctx.moveTo(x, H - 56); ctx.lineTo(x, H); ctx.stroke();
+  }
+
+  // Rising embers
+  G.embers.forEach(e => {
+    ctx.fillStyle = `rgba(255, 160, 60, ${0.35 + Math.sin(ts*0.005 + e.a*10)*0.3})`;
+    ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI*2); ctx.fill();
+  });
+
+  // Slow-mo banner
+  if (G.slowTimer > 0) {
+    ctx.fillStyle = 'rgba(110, 220, 255, 0.85)';
+    ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(`🧊 冰镇减速中 ${G.slowTimer.toFixed(1)}s`, W / 2, 26);
+  }
+
+  // Danger line when stack >= 6
+  const tipY = HANDLE_Y - STICK_LEN;
+  if (G.stack.length >= MAX_STACK - 2) {
+    const pulse = 0.35 + Math.sin(ts * 0.015) * 0.3;
+    ctx.strokeStyle = `rgba(255, 70, 50, ${pulse})`;
+    ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
+    ctx.beginPath(); ctx.moveTo(0, tipY + 12); ctx.lineTo(W, tipY + 12); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = `rgba(255, 110, 80, ${pulse + 0.25})`;
+    ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText('⚠️ 签子快满啦！', W - 12, tipY + 6);
+  }
+
+  // Draw Bamboo Skewer
+  const sx = G.skewerX;
+  const stickGrad = ctx.createLinearGradient(sx - 4, 0, sx + 4, 0);
+  stickGrad.addColorStop(0, '#9e6d32');
+  stickGrad.addColorStop(0.5, '#f5d491');
+  stickGrad.addColorStop(1, '#855722');
+  ctx.fillStyle = stickGrad;
+  ctx.fillRect(sx - 4, tipY + 12, 8, STICK_LEN - 12);
+  // Pointed tip
+  ctx.beginPath();
+  ctx.moveTo(sx - 4, tipY + 12);
+  ctx.lineTo(sx, tipY - 4);
+  ctx.lineTo(sx + 4, tipY + 12);
+  ctx.closePath(); ctx.fill();
+  // Handle grip
+  ctx.fillStyle = '#4a2815';
+  ctx.strokeStyle = '#ffd479'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(sx - 20, HANDLE_Y - 8, 40, 18, 7); ctx.fill(); ctx.stroke();
+
+  // Draw Stacked Food on Skewer
+  G.stack.forEach((it, idx) => {
+    const sy = getStackItemY(idx);
+    const sc = 1 + it.bounce * 0.16;
+    drawFood(ctx, sx, sy, it.typeIdx, sc, 0);
+  });
+
+  // Draw Falling Items
+  G.falling.forEach(f => {
+    if (f.kind === 'food') drawFood(ctx, f.x, f.y, f.typeIdx, 1, f.rot);
+    else drawPowerUp(ctx, f);
+  });
+
+  // Particles
+  G.particles.forEach(p => {
+    ctx.globalAlpha = Math.max(0, p.life * 1.4);
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  // Floats
+  G.floats.forEach(fl => {
+    ctx.globalAlpha = Math.max(0, fl.life);
+    ctx.font = `900 ${fl.size}px "PingFang SC", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#000'; ctx.fillText(fl.text, fl.x + 1.5, fl.y + 1.5);
+    ctx.fillStyle = fl.color; ctx.fillText(fl.text, fl.x, fl.y);
+  });
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+let lastTs = performance.now();
+function loop(ts) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (ts - lastTs) / 1000);
+  lastTs = ts;
+  update(dt);
+  draw(ts);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
