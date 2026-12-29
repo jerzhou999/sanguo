@@ -924,11 +924,25 @@ function saveCampaign(notify) {
   if (notify) showToast('霸业进度已保存！');
 }
 
+let siege = null;
+let marchDraft = { cityId: null, generalIds: [], toCityId: null };
+
 function loadCampaign() {
   const raw = localStorage.getItem('sg2_v2_campaign_save');
   if (!raw) return;
   try {
     campaign = JSON.parse(raw);
+    // Migrate legacy single-general armies & clean any mismatched garrison
+    (campaign.armies || []).forEach(a => {
+      if (!Array.isArray(a.generalIds)) a.generalIds = a.generalId ? [a.generalId] : [];
+    });
+    Object.values(campaign.generals).forEach(g => {
+      if (g.status === 'city' && g.city && campaign.cities[g.city] && campaign.cities[g.city].owner !== g.faction) {
+        const fb = Object.values(campaign.cities).find(c => c.owner === g.faction);
+        if (fb) { g.city = fb.id; }
+        else { g.status = 'prisoner'; const oc = campaign.cities[g.city]; g.city = null; if (!oc.prisoners.includes(g.id)) oc.prisoners.push(g.id); }
+      }
+    });
     const firstCity = Object.values(campaign.cities).find(c => c.owner === campaign.playerFaction) || Object.values(campaign.cities)[0];
     selectedCityId = firstCity.id;
     selectedGeneralId = null; marchMode = false; mapPaused = false;
@@ -1006,6 +1020,11 @@ function toggleMapSpeed() {
   document.getElementById('btn-map-speed').textContent = `⏩ ${mapSpeed}x`;
 }
 
+function getCityGarrison(cityId) {
+  const c = campaign.cities[cityId];
+  return Object.values(campaign.generals).filter(g => g.city === cityId && g.status === 'city' && g.faction === c.owner);
+}
+
 function updateMapTopBar() {
   if (!campaign) return;
   const fac = FACTIONS[campaign.playerFaction];
@@ -1037,7 +1056,7 @@ function renderCitySidebar() {
   document.getElementById('side-def').textContent = Math.floor(city.def);
   document.getElementById('side-pop').textContent = Math.floor(city.pop);
 
-  const gens = Object.values(campaign.generals).filter(g => g.city === city.id && g.status === 'city');
+  const gens = getCityGarrison(city.id);
   document.getElementById('side-gen-count').textContent = `${gens.length}人`;
 
   if (isMine && (!selectedGeneralId || !gens.find(g => g.id === selectedGeneralId))) {
@@ -1045,8 +1064,9 @@ function renderCitySidebar() {
   }
 
   document.getElementById('side-actions').classList.toggle('hidden', !isMine);
+  document.getElementById('btn-march').textContent = '🚩 编队出征(最多5将)';
   document.getElementById('btn-march').classList.toggle('active-cmd', marchMode);
-  document.getElementById('btn-march').disabled = !selectedGeneralId;
+  document.getElementById('btn-march').disabled = !gens.length;
   document.getElementById('btn-persuade').disabled = !city.prisoners.length;
 
   const cfgRow = document.getElementById('side-gen-cfg');
@@ -1090,11 +1110,15 @@ function renderCitySidebar() {
     document.getElementById('side-prisoner-list').innerHTML = city.prisoners.map(gid => {
       const g = campaign.generals[gid];
       return `
-        <div class="gen-card" style="opacity:0.86;">
+        <div class="gen-card" style="opacity:0.92;">
           <img src="${PORTRAITS[g.id]}" alt="${g.name}" />
           <div class="gen-card-body">
-            <div class="gen-card-top"><span class="gen-card-name">${g.name}</span><span class="gen-card-lv">俘虏</span></div>
-            <div class="gen-card-meta">武${g.str} 智${g.int} · 200金招降</div>
+            <div class="gen-card-top"><span class="gen-card-name">${g.name}</span><span class="gen-card-lv" style="color:#ff9e7d">在押俘虏</span></div>
+            <div class="gen-card-meta">原属${FACTIONS[g.faction].name} · 武${g.str} 智${g.int}</div>
+            ${isMine ? `<div style="display:flex;gap:5px;margin-top:4px;">
+              <button style="padding:2px 8px;font-size:11px;" onclick="event.stopPropagation();persuadeOne('${g.id}')">🤝 招降(200金)</button>
+              <button style="padding:2px 8px;font-size:11px;" onclick="event.stopPropagation();releasePrisoner('${g.id}')">🕊️ 释放</button>
+            </div>` : ''}
           </div>
         </div>
       `;
@@ -1118,7 +1142,7 @@ function cityDevelop() {
 function cityRecruit() {
   const c = campaign.cities[selectedCityId];
   if (c.owner !== campaign.playerFaction) return;
-  const gens = Object.values(campaign.generals).filter(g => g.city === c.id && g.status === 'city');
+  const gens = getCityGarrison(c.id);
   if (!gens.length) return showToast('城中无将可补员');
   if (c.gold < 100) return showToast('金钱不足（需要100金）');
   c.gold -= 100;
@@ -1134,9 +1158,17 @@ function cityRecruit() {
 function persuadePrisoners() {
   const c = campaign.cities[selectedCityId];
   if (c.owner !== campaign.playerFaction || !c.prisoners.length) return;
+  persuadeOne(c.prisoners[0]);
+}
+
+function persuadeOne(gid) {
+  const c = campaign.cities[selectedCityId];
+  if (c.owner !== campaign.playerFaction) return;
+  const idx = c.prisoners.indexOf(gid);
+  if (idx === -1) return;
   if (c.gold < 200) return showToast('招降需要200金！');
   c.gold -= 200;
-  const gid = c.prisoners.shift();
+  c.prisoners.splice(idx, 1);
   const g = campaign.generals[gid];
   g.faction = campaign.playerFaction; g.status = 'city'; g.city = c.id;
   g.hp = g.maxHp; g.mp = g.maxMp; g.soldiers = Math.min(g.maxSoldiers, 32);
@@ -1145,25 +1177,144 @@ function persuadePrisoners() {
   SFX.victory(); updateMapTopBar(); renderCitySidebar();
 }
 
-function startMarchMode() {
-  if (!selectedGeneralId) return showToast('请先在右侧选中一名驻守武将');
-  const g = campaign.generals[selectedGeneralId];
-  if (g.hp < 25) return showToast(`${g.name}体力过低，请先征兵休整！`);
-  marchMode = !marchMode;
-  document.getElementById('map-hint').textContent = marchMode
-    ? `🚩 已选定【${g.name}】出征！请点击地图上绿色高亮的相邻城池发兵（再次点击按钮取消）`
-    : '滚轮缩放 / 拖拽平移大地图；点击城池查看详情，选中我方武将后点「出征」再点绿色相邻城池！';
+function releasePrisoner(gid) {
+  const c = campaign.cities[selectedCityId];
+  if (c.owner !== campaign.playerFaction) return;
+  const idx = c.prisoners.indexOf(gid);
+  if (idx === -1) return;
+  c.prisoners.splice(idx, 1);
+  const g = campaign.generals[gid];
+  const fb = Object.values(campaign.cities).find(x => x.owner === g.faction);
+  if (fb) { g.status = 'city'; g.city = fb.id; g.hp = Math.round(g.maxHp * 0.6); }
+  else { g.status = 'city'; g.city = c.id; g.faction = campaign.playerFaction; }
+  addMapLog(`【释放】释放了在押俘虏 ${g.name}。`);
   renderCitySidebar();
 }
 
-function dispatchArmy(generalId, fromCityId, toCityId) {
-  const g = campaign.generals[generalId];
-  g.status = 'marching'; g.city = null;
+// ==================== MULTI-GENERAL MARCH FORMATION MODAL (UP TO 5) ====================
+function startMarchMode() {
+  const c = campaign.cities[selectedCityId];
+  if (!c || c.owner !== campaign.playerFaction) return;
+  const gens = getCityGarrison(c.id).filter(g => g.hp >= 20);
+  if (!gens.length) return showToast('城中无可出战武将（请先征兵休整）');
+  const defaultSel = selectedGeneralId && gens.find(g => g.id === selectedGeneralId)
+    ? [selectedGeneralId]
+    : [gens[0].id];
+  marchDraft = { cityId: c.id, generalIds: defaultSel, toCityId: c.links[0] || null };
+  renderMarchModal();
+}
+
+function toggleMarchGen(gid) {
+  const i = marchDraft.generalIds.indexOf(gid);
+  if (i >= 0) {
+    marchDraft.generalIds.splice(i, 1);
+  } else {
+    if (marchDraft.generalIds.length >= 5) return showToast('一支军团最多编组 5 名武将！');
+    marchDraft.generalIds.push(gid);
+  }
+  renderMarchModal();
+}
+
+function selectTop5March() {
+  const gens = getCityGarrison(marchDraft.cityId)
+    .filter(g => g.hp >= 20)
+    .sort((a, b) => (b.str + b.int * 0.4) - (a.str + a.int * 0.4));
+  marchDraft.generalIds = gens.slice(0, 5).map(g => g.id);
+  renderMarchModal();
+}
+
+function renderMarchModal() {
+  const fromC = campaign.cities[marchDraft.cityId];
+  const gens = getCityGarrison(fromC.id);
+  const genCards = gens.map(g => {
+    const checked = marchDraft.generalIds.includes(g.id);
+    const lowHp = g.hp < 20;
+    return `
+      <div class="gen-card ${checked ? 'selected' : ''}" style="${lowHp ? 'opacity:0.45;cursor:not-allowed;' : ''}"
+           onclick="${lowHp ? "showToast('体力过低，请先休整')" : `toggleMarchGen('${g.id}')`}">
+        <img src="${PORTRAITS[g.id]}" alt="${g.name}" />
+        <div class="gen-card-body">
+          <div class="gen-card-top">
+            <span class="gen-card-name">${checked ? '✅ ' : ''}${g.name}</span>
+            <span class="gen-card-lv">Lv.${g.level} ${TROOP_TYPES[g.troop].name}</span>
+          </div>
+          <div class="gen-card-meta">武${g.str} 智${g.int} · 体力${Math.ceil(g.hp)}/${g.maxHp} · 兵${g.soldiers}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const targetCards = fromC.links.map(tid => {
+    const tc = campaign.cities[tid];
+    const tfac = FACTIONS[tc.owner];
+    const defCnt = getCityGarrison(tid).length;
+    const isFriend = tc.owner === campaign.playerFaction;
+    const sel = marchDraft.toCityId === tid ? 'selected' : '';
+    return `
+      <div class="faction-card ${sel}" style="padding:8px 10px;" onclick="marchDraft.toCityId='${tid}';renderMarchModal()">
+        <div class="faction-info">
+          <h4>
+            <span class="faction-badge" style="background:${tfac.color};margin-right:6px;">${tfac.name}</span>
+            ${tc.name}（${tc.region}）
+          </h4>
+          <p>${isFriend ? `友城调防 · 现驻 ${defCnt} 将` : `敌方城池 · 守军 ${defCnt} 将 · 城防 ${Math.floor(tc.def)}`}</p>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  openModal(`
+    <div class="modal-title">
+      <span>🚩 编队出征 · 自【${fromC.name}】发兵（已选 ${marchDraft.generalIds.length}/5 将）</span>
+      <button onclick="closeModal()">取消</button>
+    </div>
+    <div class="skirmish-cols">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span style="font-family:var(--font-serif);font-size:15px;color:var(--gold);">1. 选择出征武将（最多 5 人）</span>
+          <div style="display:flex;gap:5px;">
+            <button style="padding:3px 8px;font-size:11px;" onclick="selectTop5March()">一键选前5强将</button>
+            <button style="padding:3px 8px;font-size:11px;" onclick="marchDraft.generalIds=[];renderMarchModal()">清空</button>
+          </div>
+        </div>
+        <div style="max-height:330px;overflow-y:auto;padding-right:4px;">${genCards}</div>
+      </div>
+      <div>
+        <div style="font-family:var(--font-serif);font-size:15px;color:var(--gold);margin-bottom:6px;">2. 选择行军目标城池</div>
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:330px;overflow-y:auto;">${targetCards}</div>
+      </div>
+    </div>
+    <div style="text-align:right;margin-top:14px;">
+      <button class="primary" style="padding:10px 28px;font-size:15px;"
+              ${(!marchDraft.generalIds.length || !marchDraft.toCityId) ? 'disabled' : ''}
+              onclick="confirmDispatchMarch()">🚩 全军出发！（${marchDraft.generalIds.length} 将）</button>
+    </div>
+  `);
+}
+
+function confirmDispatchMarch() {
+  if (!marchDraft.generalIds.length || !marchDraft.toCityId) return;
+  dispatchArmy(marchDraft.generalIds, marchDraft.cityId, marchDraft.toCityId);
+  closeModal();
+  renderCitySidebar();
+}
+
+function dispatchArmy(generalIds, fromCityId, toCityId) {
+  const ids = Array.isArray(generalIds) ? [...generalIds] : [generalIds];
+  if (!ids.length) return;
+  const lead = campaign.generals[ids[0]];
+  let totalSoldiers = 0;
+  ids.forEach(gid => {
+    const g = campaign.generals[gid];
+    g.status = 'marching'; g.city = null;
+    totalSoldiers += g.soldiers;
+  });
   campaign.armies.push({
     id: 'a_' + Date.now() + '_' + Math.random().toString(36).slice(2,6),
-    generalId, faction: g.faction, fromCity: fromCityId, toCity: toCityId, progress: 0
+    generalIds: ids, faction: lead.faction, fromCity: fromCityId, toCity: toCityId, progress: 0
   });
-  addMapLog(`【出征】${FACTIONS[g.faction].name}名将 ${g.name} 率兵 ${g.soldiers} 自${campaign.cities[fromCityId].name}开赴${campaign.cities[toCityId].name}！`);
+  const names = ids.map(id => campaign.generals[id].name).join('、');
+  addMapLog(`【出征】${FACTIONS[lead.faction].name}【${names}】共${ids.length}将(${totalSoldiers}兵)自${campaign.cities[fromCityId].name}开赴${campaign.cities[toCityId].name}！`);
   SFX.drum();
 }
 
@@ -1208,19 +1359,6 @@ mapCanvas.addEventListener('click', (e) => {
   }
   if (!clickedCity) return;
 
-  if (marchMode && selectedGeneralId) {
-    const fromC = campaign.cities[selectedCityId];
-    if (fromC.links.includes(clickedCity.id)) {
-      dispatchArmy(selectedGeneralId, fromC.id, clickedCity.id);
-      marchMode = false; selectedGeneralId = null;
-      document.getElementById('map-hint').textContent = '部队已出发！抵达目标城池将触发攻城或调防。';
-      renderCitySidebar();
-      return;
-    } else {
-      showToast(`${clickedCity.name}与${fromC.name}不相邻，请选择相连城池`);
-      return;
-    }
-  }
   selectedCityId = clickedCity.id;
   marchMode = false;
   renderCitySidebar();
@@ -1274,73 +1412,280 @@ function updateCampaignSim(dt) {
 function aiStrategicTick() {
   const aiFactions = Object.keys(FACTIONS).filter(f => f !== campaign.playerFaction);
   aiFactions.forEach(fid => {
-    if (Math.random() > 0.35) return;
+    if (Math.random() > 0.32) return;
     const myCities = Object.values(campaign.cities).filter(c => c.owner === fid);
     if (!myCities.length) return;
     const c = myCities[Math.floor(Math.random() * myCities.length)];
-    const gens = Object.values(campaign.generals).filter(g => g.city === c.id && g.status === 'city' && g.hp > g.maxHp * 0.6);
+    const gens = getCityGarrison(c.id).filter(g => g.hp > g.maxHp * 0.6);
     if (!gens.length) return;
-    const g = gens[0];
-    if (g.soldiers < 30 && c.pop > 15) {
-      const add = Math.min(g.maxSoldiers - g.soldiers, Math.floor(c.pop));
-      g.soldiers += add; c.pop -= add;
-    }
+    // AI dispatches 1 to 3 generals (leaving at least 1 behind if possible)
+    const sendCnt = Math.min(3, Math.max(1, gens.length - 1));
+    const squad = gens.slice(0, sendCnt);
+    squad.forEach(g => {
+      if (g.soldiers < 30 && c.pop > 15) {
+        const add = Math.min(g.maxSoldiers - g.soldiers, Math.floor(c.pop));
+        g.soldiers += add; c.pop -= add;
+      }
+    });
     const enemyTargets = c.links.map(id => campaign.cities[id]).filter(tc => tc.owner !== fid);
     if (enemyTargets.length && Math.random() < 0.5) {
       const target = enemyTargets[Math.floor(Math.random() * enemyTargets.length)];
-      dispatchArmy(g.id, c.id, target.id);
+      dispatchArmy(squad.map(g => g.id), c.id, target.id);
     }
   });
 }
 
+// ==================== MULTI-ROUND RELAY SIEGE (群英传2车轮战) ====================
 function handleArmyArrival(army) {
-  const g = campaign.generals[army.generalId];
+  const atkIds = army.generalIds && army.generalIds.length ? army.generalIds : [army.generalId];
   const dest = campaign.cities[army.toCity];
 
   if (dest.owner === army.faction) {
-    g.status = 'city'; g.city = dest.id;
-    addMapLog(`【调防】${g.name}率部顺利抵达${dest.name}。`);
+    atkIds.forEach(gid => { const g = campaign.generals[gid]; g.status = 'city'; g.city = dest.id; });
+    addMapLog(`【调防】${campaign.generals[atkIds[0]].name}等${atkIds.length}将顺利抵达${dest.name}。`);
     renderCitySidebar();
     return;
   }
 
-  const defenders = Object.values(campaign.generals).filter(d => d.city === dest.id && d.status === 'city');
+  const defenders = getCityGarrison(dest.id);
   if (!defenders.length) {
-    dest.owner = army.faction; g.status = 'city'; g.city = dest.id;
-    addMapLog(`【占领】${g.name}兵不血刃攻占空城 ${dest.name}！`);
+    dest.owner = army.faction;
+    atkIds.forEach(gid => { const g = campaign.generals[gid]; g.status = 'city'; g.city = dest.id; });
+    addMapLog(`【占领】${campaign.generals[atkIds[0]].name}等${atkIds.length}将兵不血刃攻占空城 ${dest.name}！`);
     checkCampaignVictory(); updateMapTopBar(); renderCitySidebar();
     return;
   }
 
-  const defGen = defenders.sort((a,b) => b.str - a.str)[0];
+  const defIds = defenders.sort((a, b) => b.str - a.str).map(g => g.id);
   const playerInvolved = (army.faction === campaign.playerFaction) || (dest.owner === campaign.playerFaction);
 
   if (playerInvolved) {
     const playerIsAttacker = (army.faction === campaign.playerFaction);
-    const pGen = playerIsAttacker ? g : defGen;
-    const eGen = playerIsAttacker ? defGen : g;
-    startBattle({
-      mode: 'campaign', cityId: dest.id, fromCityId: army.fromCity,
-      playerIsAttacker, playerGenId: pGen.id, enemyGenId: eGen.id,
-      playerFormation: pGen.formation || 'square', enemyFormation: eGen.formation || 'square'
-    });
+    mapPaused = true;
+    siege = {
+      cityId: dest.id,
+      fromCityId: army.fromCity,
+      playerIsAttacker,
+      enemyFaction: playerIsAttacker ? dest.owner : army.faction,
+      playerRoster: playerIsAttacker ? [...atkIds] : [...defIds],
+      enemyRoster:  playerIsAttacker ? [...defIds] : [...atkIds],
+      playerDefeated: [],
+      enemyDefeated: [],
+      selectedPlayerGenId: (playerIsAttacker ? atkIds[0] : defIds[0]),
+      round: 1
+    };
+    openSiegeSelectionModal();
   } else {
-    const atkPower = g.str * 1.1 + g.soldiers * 1.5 + Math.random() * 35;
-    const defPower = defGen.str * 1.1 + defGen.soldiers * 1.5 + dest.def * 0.22 + Math.random() * 35;
+    // AI vs AI full-squad auto-resolve (no stranded generals!)
+    const atkPower = atkIds.reduce((s, id) => s + campaign.generals[id].str + campaign.generals[id].soldiers * 1.3, 0) + Math.random() * 45;
+    const defPower = defIds.reduce((s, id) => s + campaign.generals[id].str + campaign.generals[id].soldiers * 1.3, 0) + dest.def * 0.3 + Math.random() * 45;
     if (atkPower >= defPower) {
-      dest.owner = army.faction; g.status = 'city'; g.city = dest.id;
-      g.soldiers = Math.max(10, Math.floor(g.soldiers * 0.65));
-      const fallback = Object.values(campaign.cities).find(c => c.owner === defGen.faction);
-      if (fallback) { defGen.city = fallback.id; defGen.soldiers = 16; }
-      else { defGen.status = 'prisoner'; defGen.city = null; dest.prisoners.push(defGen.id); }
-      addMapLog(`【战报】${g.name}击败${defGen.name}，攻克${dest.name}！`);
+      const oldOwner = dest.owner;
+      dest.owner = army.faction;
+      atkIds.forEach(id => {
+        const g = campaign.generals[id];
+        g.status = 'city'; g.city = dest.id; g.soldiers = Math.max(10, Math.floor(g.soldiers * 0.7));
+      });
+      const fallback = Object.values(campaign.cities).find(c => c.owner === oldOwner && c.id !== dest.id);
+      defIds.forEach(id => {
+        const dg = campaign.generals[id];
+        if (fallback && Math.random() < 0.6) { dg.status = 'city'; dg.city = fallback.id; dg.soldiers = 16; }
+        else { dg.status = 'prisoner'; dg.city = null; if (!dest.prisoners.includes(id)) dest.prisoners.push(id); }
+      });
+      addMapLog(`【战报】${FACTIONS[army.faction].name}${campaign.generals[atkIds[0]].name}等${atkIds.length}将攻克${dest.name}！`);
     } else {
-      g.status = 'city'; g.city = army.fromCity; g.soldiers = Math.max(8, Math.floor(g.soldiers * 0.5));
-      defGen.soldiers = Math.max(12, Math.floor(defGen.soldiers * 0.72));
-      addMapLog(`【战报】${defGen.name}固守${dest.name}，击退${g.name}！`);
+      const originC = campaign.cities[army.fromCity];
+      atkIds.forEach(id => {
+        const g = campaign.generals[id];
+        if (originC && originC.owner === army.faction) { g.status = 'city'; g.city = originC.id; g.soldiers = Math.max(8, Math.floor(g.soldiers * 0.55)); }
+        else { g.status = 'prisoner'; g.city = null; if (!dest.prisoners.includes(id)) dest.prisoners.push(id); }
+      });
+      defIds.forEach(id => { const dg = campaign.generals[id]; dg.soldiers = Math.max(12, Math.floor(dg.soldiers * 0.75)); });
+      addMapLog(`【战报】${FACTIONS[dest.owner].name}死守${dest.name}，击退${FACTIONS[army.faction].name}！`);
     }
     updateMapTopBar(); renderCitySidebar();
   }
+}
+
+function openSiegeSelectionModal() {
+  if (!siege) return;
+  const city = campaign.cities[siege.cityId];
+  if (!siege.playerRoster.includes(siege.selectedPlayerGenId)) {
+    siege.selectedPlayerGenId = siege.playerRoster[0];
+  }
+  const nextEnemyId = siege.enemyRoster[0];
+  const nextEnemy = campaign.generals[nextEnemyId];
+
+  const pCards = siege.playerRoster.map(gid => {
+    const g = campaign.generals[gid];
+    const sel = gid === siege.selectedPlayerGenId ? 'selected' : '';
+    return `
+      <div class="gen-card ${sel}" onclick="siege.selectedPlayerGenId='${gid}';openSiegeSelectionModal()">
+        <img src="${PORTRAITS[g.id]}" alt="${g.name}" />
+        <div class="gen-card-body">
+          <div class="gen-card-top">
+            <span class="gen-card-name">${sel ? '⚔️ ' : ''}${g.name}</span>
+            <span class="gen-card-lv">Lv.${g.level} ${TROOP_TYPES[g.troop].name}</span>
+          </div>
+          <div class="gen-card-meta">武${g.str} 智${g.int} · 体力${Math.ceil(g.hp)}/${g.maxHp} · 兵${g.soldiers}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const eCards = siege.enemyRoster.map((gid, i) => {
+    const g = campaign.generals[gid];
+    return `
+      <div class="gen-card ${i===0 ? 'selected' : ''}" style="cursor:default;">
+        <img src="${PORTRAITS[g.id]}" alt="${g.name}" />
+        <div class="gen-card-body">
+          <div class="gen-card-top">
+            <span class="gen-card-name">${i===0 ? '🔥 先锋 ' : ''}${g.name}</span>
+            <span class="gen-card-lv">Lv.${g.level} ${TROOP_TYPES[g.troop].name}</span>
+          </div>
+          <div class="gen-card-meta">武${g.str} 智${g.int} · 体力${Math.ceil(g.hp)}/${g.maxHp} · 兵${g.soldiers}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const curP = campaign.generals[siege.selectedPlayerGenId];
+  const troopOpts = Object.values(TROOP_TYPES).map(t => `<option value="${t.id}" ${curP.troop===t.id?'selected':''}>${t.name}</option>`).join('');
+  const formOpts = Object.values(FORMATIONS).map(f => `<option value="${f.id}" ${curP.formation===f.id?'selected':''}>${f.name}</option>`).join('');
+
+  openModal(`
+    <div class="modal-title">
+      <span>⚔️ ${city.name}${siege.playerIsAttacker ? '攻城战' : '守城战'} · 第 ${siege.round} 阵（阵前点将）</span>
+    </div>
+    <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;">
+      必须击败敌方全部 <b>${siege.enemyRoster.length}</b> 名剩余守将才能彻底拿下城池！敌方已败 ${siege.enemyDefeated.length} 将，我方剩余 ${siege.playerRoster.length} 将。
+    </div>
+    <div class="skirmish-cols">
+      <div>
+        <div style="font-family:var(--font-serif);font-size:15px;color:#7df2a4;margin-bottom:6px;">我方待命武将（点击选出战主将）</div>
+        <div style="max-height:255px;overflow-y:auto;">${pCards}</div>
+        <div class="select-row" style="margin-top:6px;">
+          出战调整 · 兵种:<select onchange="campaign.generals['${curP.id}'].troop=this.value;openSiegeSelectionModal()">${troopOpts}</select>
+          阵型:<select onchange="campaign.generals['${curP.id}'].formation=this.value;openSiegeSelectionModal()">${formOpts}</select>
+        </div>
+      </div>
+      <div>
+        <div style="font-family:var(--font-serif);font-size:15px;color:#ff8a75;margin-bottom:6px;">敌方剩余武将（本阵将迎战：${nextEnemy.name}）</div>
+        <div style="max-height:285px;overflow-y:auto;">${eCards}</div>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;">
+      <button onclick="retreatWholeSiege()">↩️ 全军撤退</button>
+      <button class="primary" style="padding:10px 28px;font-size:15px;" onclick="launchSiegeRound()">⚔️ 派【${curP.name}】出阵迎敌！</button>
+    </div>
+  `);
+}
+
+function launchSiegeRound() {
+  if (!siege) return;
+  closeModal();
+  const pId = siege.selectedPlayerGenId;
+  const eId = siege.enemyRoster[0];
+  const pG = campaign.generals[pId];
+  const eG = campaign.generals[eId];
+  startBattle({
+    mode: 'campaign',
+    cityId: siege.cityId,
+    fromCityId: siege.fromCityId,
+    playerIsAttacker: siege.playerIsAttacker,
+    playerGenId: pId,
+    enemyGenId: eId,
+    playerFormation: pG.formation || 'square',
+    enemyFormation: eG.formation || 'square'
+  });
+}
+
+function retreatWholeSiege() {
+  if (!siege) return;
+  closeModal();
+  finishSiege(false, true);
+}
+
+function finishSiege(playerWon, wasFullRetreat=false) {
+  const s = siege;
+  siege = null;
+  const city = campaign.cities[s.cityId];
+  const allPlayerIds = [...s.playerRoster, ...s.playerDefeated];
+  const allEnemyIds = [...s.enemyRoster, ...s.enemyDefeated];
+  let summaryLines = [];
+
+  if (playerWon) {
+    SFX.victory();
+    if (s.playerIsAttacker) {
+      city.owner = campaign.playerFaction;
+      allPlayerIds.forEach(id => { const g = campaign.generals[id]; g.status = 'city'; g.city = city.id; });
+      summaryLines.push(`<div style="color:#7df2a4;font-weight:bold;">🚩 成功攻克【${city.name}】！全军 ${allPlayerIds.length} 将入城驻守。</div>`);
+    } else {
+      allPlayerIds.forEach(id => { const g = campaign.generals[id]; g.status = 'city'; g.city = city.id; });
+      summaryLines.push(`<div style="color:#7df2a4;font-weight:bold;">🛡️ 【${city.name}】守城大捷！击溃全部来犯敌军！</div>`);
+    }
+
+    // Resolve EVERY defeated enemy general individually: escape OR prisoner (NEVER auto-join!)
+    const enemyFallback = Object.values(campaign.cities).find(c => c.owner === s.enemyFaction && c.id !== city.id);
+    const captured = [], escaped = [];
+    allEnemyIds.forEach(id => {
+      const eg = campaign.generals[id];
+      if (!enemyFallback || Math.random() < 0.55) {
+        eg.status = 'prisoner'; eg.city = null;
+        if (!city.prisoners.includes(id)) city.prisoners.push(id);
+        captured.push(eg.name);
+      } else {
+        eg.status = 'city'; eg.city = enemyFallback.id;
+        eg.hp = Math.max(25, eg.hp);
+        escaped.push(eg.name);
+      }
+    });
+    if (captured.length) {
+      summaryLines.push(`<div style="color:#ffe285;">⛓️ 俘虏敌将：<b>${captured.join('、')}</b>（已关押在${city.name}，可消耗金钱招降或释放）</div>`);
+    }
+    if (escaped.length) {
+      summaryLines.push(`<div style="color:var(--text-muted);">💨 敌将败逃：${escaped.join('、')} 逃往 ${enemyFallback.name}</div>`);
+    }
+    addMapLog(`【${s.playerIsAttacker ? '破城' : '守胜'}】${city.name}之战大捷！俘虏${captured.length}将，敌逃${escaped.length}将。`);
+  } else {
+    SFX.defeat();
+    if (s.playerIsAttacker) {
+      const backCity = campaign.cities[s.fromCityId];
+      const fb = (backCity && backCity.owner === campaign.playerFaction)
+        ? backCity
+        : Object.values(campaign.cities).find(c => c.owner === campaign.playerFaction);
+      allPlayerIds.forEach(id => {
+        const g = campaign.generals[id];
+        if (fb) { g.status = 'city'; g.city = fb.id; }
+      });
+      allEnemyIds.forEach(id => {
+        const eg = campaign.generals[id];
+        eg.status = 'city'; eg.city = city.id;
+      });
+      summaryLines.push(`<div>${wasFullRetreat ? '全军鸣金收兵' : '攻城失利'}，我方 ${allPlayerIds.length} 将撤回 ${fb ? fb.name : '大本营'}。</div>`);
+      addMapLog(`【撤军】攻打${city.name}未果，全军撤回${fb ? fb.name : ''}。`);
+    } else {
+      city.owner = s.enemyFaction;
+      allEnemyIds.forEach(id => { const eg = campaign.generals[id]; eg.status = 'city'; eg.city = city.id; });
+      const fb = Object.values(campaign.cities).find(c => c.owner === campaign.playerFaction && c.id !== city.id);
+      allPlayerIds.forEach(id => {
+        const g = campaign.generals[id];
+        if (fb) { g.status = 'city'; g.city = fb.id; }
+        else { g.status = 'prisoner'; g.city = null; if (!city.prisoners.includes(id)) city.prisoners.push(id); }
+      });
+      summaryLines.push(`<div style="color:#ff8a75;">【${city.name}】失守！我方将领撤往 ${fb ? fb.name : '（已无退路）'}。</div>`);
+      addMapLog(`【失守】${city.name}落入${FACTIONS[s.enemyFaction].name}之手！`);
+    }
+  }
+
+  mapPaused = false;
+  openModal(`
+    <div class="modal-title"><span>${playerWon ? '🏆 战役大捷 · 战后结算' : '↩️ 战役结束 · 战后结算'}</span></div>
+    <div style="line-height:2;font-size:14px;margin:10px 0 16px;">${summaryLines.join('')}</div>
+    <div style="text-align:center;">
+      <button class="primary" style="padding:9px 26px;" onclick="closeModal();enterMapScreen();checkCampaignVictory()">返回大地图</button>
+    </div>
+  `);
 }
 
 function checkCampaignVictory() {
@@ -1376,7 +1721,6 @@ function drawMap(ts) {
   const ctx = mapCtx;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  // Outer dark backdrop
   ctx.fillStyle = '#140e09';
   ctx.fillRect(0, 0, w, h);
 
@@ -1384,7 +1728,6 @@ function drawMap(ts) {
   ctx.translate(mapCam.ox, mapCam.oy);
   ctx.scale(mapCam.zoom, mapCam.zoom);
 
-  // Antique parchment world canvas
   const bg = ctx.createRadialGradient(WORLD_W*0.5, WORLD_H*0.5, 80, WORLD_W*0.5, WORLD_H*0.5, WORLD_W*0.7);
   bg.addColorStop(0, '#3e301f');
   bg.addColorStop(1, '#1e160d');
@@ -1394,13 +1737,11 @@ function drawMap(ts) {
   ctx.lineWidth = 4;
   ctx.strokeRect(2, 2, WORLD_W - 4, WORLD_H - 4);
 
-  // Subtle grid
   ctx.strokeStyle = 'rgba(200,155,60,0.05)';
   ctx.lineWidth = 1;
   for (let x = 0; x < WORLD_W; x += 80) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,WORLD_H); ctx.stroke(); }
   for (let y = 0; y < WORLD_H; y += 80) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(WORLD_W,y); ctx.stroke(); }
 
-  // Yellow River & Yangtze River
   ctx.save();
   ctx.strokeStyle = 'rgba(72, 134, 172, 0.36)';
   ctx.lineCap = 'round';
@@ -1417,13 +1758,11 @@ function drawMap(ts) {
   ctx.stroke();
   ctx.restore();
 
-  // Region watermarks
   ctx.fillStyle = 'rgba(235, 200, 130, 0.14)';
   ctx.font = 'bold 34px "STKaiti", "KaiTi", serif';
   ctx.textAlign = 'center';
   REGION_LABELS.forEach(([txt, rx, ry]) => ctx.fillText(txt, rx * WORLD_W, ry * WORLD_H));
 
-  // Roads
   const drawn = new Set();
   Object.values(campaign.cities).forEach(c => {
     c.links.forEach(tid => {
@@ -1431,11 +1770,10 @@ function drawMap(ts) {
       if (drawn.has(key)) return;
       drawn.add(key);
       const tc = campaign.cities[tid];
-      const hi = marchMode && (c.id === selectedCityId || tc.id === selectedCityId);
       ctx.beginPath();
       ctx.setLineDash([7, 5]);
-      ctx.strokeStyle = hi ? '#8cf09b' : 'rgba(220, 185, 115, 0.38)';
-      ctx.lineWidth = hi ? 3.5 : 2;
+      ctx.strokeStyle = 'rgba(220, 185, 115, 0.38)';
+      ctx.lineWidth = 2;
       ctx.moveTo(c.x * WORLD_W, c.y * WORLD_H);
       ctx.lineTo(tc.x * WORLD_W, tc.y * WORLD_H);
       ctx.stroke();
@@ -1443,19 +1781,11 @@ function drawMap(ts) {
   });
   ctx.setLineDash([]);
 
-  // 34 Cities
-  const pulse = (Math.sin(ts * 0.005) + 1) * 0.5;
   Object.values(campaign.cities).forEach(c => {
     const cx = c.x * WORLD_W, cy = c.y * WORLD_H;
     const fac = FACTIONS[c.owner];
     const isSel = c.id === selectedCityId;
-    const isTarget = marchMode && campaign.cities[selectedCityId].links.includes(c.id);
 
-    if (isTarget) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, 26 + pulse * 6, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(120, 245, 140, 0.9)'; ctx.lineWidth = 3; ctx.stroke();
-    }
     if (isSel) {
       ctx.beginPath();
       ctx.arc(cx, cy, 24, 0, Math.PI * 2);
@@ -1469,7 +1799,7 @@ function drawMap(ts) {
     ctx.fillStyle = fac.color;
     ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.fill();
 
-    const gCount = Object.values(campaign.generals).filter(g => g.city === c.id && g.status === 'city').length;
+    const gCount = getCityGarrison(c.id).length;
     ctx.fillStyle = '#fff5d6';
     ctx.font = 'bold 12px "STKaiti", serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1484,20 +1814,21 @@ function drawMap(ts) {
     ctx.fillText(`${c.name} ${gCount}将`, cx, cy + 31);
   });
 
-  // Marching armies
+  // Marching armies (with squad count badge!)
   campaign.armies.forEach(a => {
     const fc = campaign.cities[a.fromCity], tc = campaign.cities[a.toCity];
     const ax = (fc.x + (tc.x - fc.x) * a.progress) * WORLD_W;
     const ay = (fc.y + (tc.y - fc.y) * a.progress) * WORLD_H;
     const fac = FACTIONS[a.faction];
-    const g = campaign.generals[a.generalId];
+    const ids = a.generalIds && a.generalIds.length ? a.generalIds : [a.generalId];
+    const g = campaign.generals[ids[0]];
     ctx.save();
     ctx.translate(ax, ay - 6);
     ctx.fillStyle = fac.color; ctx.strokeStyle = '#ffe285'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 12px "STKaiti", serif';
+    ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 11px "STKaiti", serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(g.name[0], 0, 1);
+    ctx.fillText(ids.length > 1 ? `${g.name[0]}×${ids.length}` : g.name[0], 0, 1);
     ctx.restore();
   });
 
@@ -2181,12 +2512,17 @@ function endBattle(result) {
   if (isWin) SFX.victory(); else SFX.defeat();
 
   let extraMsg = '';
-  if (cfg.mode === 'campaign') {
+  let actionButtons = '';
+
+  if (cfg.mode === 'campaign' && siege) {
     const cgP = campaign.generals[cfg.playerGenId];
     const cgE = campaign.generals[cfg.enemyGenId];
-    const city = campaign.cities[cfg.cityId];
-    cgP.hp = Math.max(15, Math.round(pGen.hp)); cgP.mp = Math.round(pGen.mp); cgP.soldiers = Math.max(5, pRemain);
-    cgE.hp = Math.max(15, Math.round(eGen.hp)); cgE.soldiers = Math.max(5, eRemain);
+    cgP.hp = Math.max(15, Math.round(pGen.hp));
+    cgP.mp = Math.round(pGen.mp);
+    cgP.soldiers = Math.max(4, pRemain);
+    cgE.hp = Math.max(15, Math.round(eGen.hp));
+    cgE.mp = Math.round(eGen.mp);
+    cgE.soldiers = Math.max(4, eRemain);
 
     if (isWin) {
       cgP.exp += 60;
@@ -2194,37 +2530,38 @@ function endBattle(result) {
         cgP.exp -= 100; cgP.level++; cgP.maxHp += 12; cgP.maxMp += 8; cgP.str = Math.min(100, cgP.str + 1);
         extraMsg += `<div>✨ <b>${cgP.name} 升级至 Lv.${cgP.level}！</b></div>`;
       }
-      if (cfg.playerIsAttacker) {
-        city.owner = campaign.playerFaction; cgP.status = 'city'; cgP.city = city.id;
-        const fallback = Object.values(campaign.cities).find(c => c.owner === cgE.faction && c.id !== city.id);
-        if (!fallback || Math.random() < 0.55) {
-          cgE.status = 'prisoner'; cgE.city = null; city.prisoners.push(cgE.id);
-          extraMsg += `<div style="color:#ffe285;">⛓️ 成功俘虏敌将 <b>${cgE.name}</b>！（可在城池内招降）</div>`;
-        } else {
-          cgE.status = 'city'; cgE.city = fallback.id;
-          extraMsg += `<div>${cgE.name} 败走 ${fallback.name}。</div>`;
-        }
-        addMapLog(`【大捷】${cgP.name}斩将夺旗，攻占 ${city.name}！`);
-      } else {
-        const backCity = campaign.cities[cfg.fromCityId];
-        if (backCity && backCity.owner === cgE.faction) { cgE.status = 'city'; cgE.city = backCity.id; }
-        else { cgE.status = 'prisoner'; cgE.city = null; city.prisoners.push(cgE.id); extraMsg += `<div style="color:#ffe285;">⛓️ 活捉来犯敌将 <b>${cgE.name}</b>！</div>`; }
-        addMapLog(`【守胜】${cgP.name}力保 ${city.name} 不失，击退 ${cgE.name}！`);
-      }
+      // Remove defeated enemy general from active roster
+      siege.enemyRoster = siege.enemyRoster.filter(id => id !== cgE.id);
+      if (!siege.enemyDefeated.includes(cgE.id)) siege.enemyDefeated.push(cgE.id);
+      extraMsg += `<div style="color:#7df2a4;">⚔️ 击败敌将 <b>${cgE.name}</b>！敌方还剩 <b>${siege.enemyRoster.length}</b> 名守将。</div>`;
     } else {
-      if (cfg.playerIsAttacker) {
-        cgP.status = 'city'; cgP.city = cfg.fromCityId;
-        addMapLog(`【撤军】${cgP.name}攻打 ${city.name} 未果，撤回 ${campaign.cities[cfg.fromCityId].name}。`);
-      } else {
-        city.owner = cgE.faction; cgE.status = 'city'; cgE.city = city.id;
-        const fallback = Object.values(campaign.cities).find(c => c.owner === campaign.playerFaction);
-        if (fallback) { cgP.status = 'city'; cgP.city = fallback.id; extraMsg += `<div>${cgP.name} 撤往 ${fallback.name}。</div>`; }
-        addMapLog(`【失守】${city.name} 落入 ${FACTIONS[cgE.faction].name} 之手！`);
-      }
+      // Player general defeated or retreated -> removed from active roster
+      siege.playerRoster = siege.playerRoster.filter(id => id !== cgP.id);
+      if (!siege.playerDefeated.includes(cgP.id)) siege.playerDefeated.push(cgP.id);
+      extraMsg += `<div style="color:#ff9e85;">${cgP.name} 败退下阵！我方还剩 <b>${siege.playerRoster.length}</b> 名可用武将。</div>`;
     }
+
+    siege.round++;
+
+    if (siege.enemyRoster.length === 0) {
+      actionButtons = `<button class="primary" onclick="closeModal();finishSiege(true)">🏆 查看破城战报与俘虏结算</button>`;
+    } else if (siege.playerRoster.length === 0) {
+      actionButtons = `<button class="primary" onclick="closeModal();finishSiege(false)">查看战后结算</button>`;
+    } else {
+      actionButtons = `
+        <button class="primary" onclick="closeModal();openSiegeSelectionModal()">⚔️ 下一阵（阵前点将）</button>
+        <button onclick="closeModal();retreatWholeSiege()">↩️ 全军撤退</button>
+      `;
+    }
+  } else {
+    actionButtons = `
+      <button class="primary" onclick="closeModal();launchSkirmish()">再来一局</button>
+      <button onclick="closeModal();openSkirmishSetup()">重新选将</button>
+      <button onclick="closeModal();backToTitle()">返回主菜单</button>
+    `;
   }
 
-  const titleText = result === 'victory' ? '🏆 胜 利 ！' : (result === 'retreat' ? '↩️ 鸣 金 收 兵' : '💀 败 阵 而 归');
+  const titleText = result === 'victory' ? '🏆 本 阵 胜 利 ！' : (result === 'retreat' ? '↩️ 鸣 金 收 兵' : '💀 本 阵 失 利');
   openModal(`
     <div class="modal-title"><span>${titleText}</span></div>
     <div style="display:flex;justify-content:space-around;align-items:center;gap:14px;margin:12px 0;text-align:center;">
@@ -2241,13 +2578,8 @@ function endBattle(result) {
       </div>
     </div>
     <div style="text-align:center;line-height:1.8;font-size:14px;margin-bottom:14px;">${extraMsg}</div>
-    <div style="text-align:center;display:flex;gap:12px;justify-content:center;">
-      ${cfg.mode === 'campaign'
-        ? `<button class="primary" onclick="closeModal();enterMapScreen();checkCampaignVictory()">返回大地图</button>`
-        : `<button class="primary" onclick="closeModal();launchSkirmish()">再来一局</button>
-           <button onclick="closeModal();openSkirmishSetup()">重新选将</button>
-           <button onclick="closeModal();backToTitle()">返回主菜单</button>`
-      }
+    <div style="text-align:center;display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+      ${actionButtons}
     </div>
   `);
 }
