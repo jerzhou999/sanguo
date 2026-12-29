@@ -1,0 +1,1809 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>天安门广场 3D · 双人联机警察抓小偷</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #cfe8ff;
+    }
+    #scene {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+    #scene:active { cursor: grabbing; }
+    .hud-panel {
+      position: fixed;
+      background: rgba(15, 23, 42, 0.78);
+      color: #f8fafc;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 14px;
+      padding: 10px 14px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
+      z-index: 10;
+    }
+    #hud-help {
+      top: 14px;
+      left: 14px;
+      max-width: 268px;
+      font-size: 12.5px;
+      line-height: 1.65;
+    }
+    #hud-help h1 {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 5px;
+      color: #93c5fd;
+    }
+    #hud-help kbd {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 5px;
+      padding: 0 5px;
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #fff;
+    }
+    #hud-mission {
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 16px;
+      font-size: 13.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-net {
+      background: #475569;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .badge-net.online {
+      background: linear-gradient(90deg, #16a34a, #0ea5e9);
+    }
+    #hud-caught { color: #fde047; }
+    #hud-timer {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #cbd5e1;
+      font-size: 13px;
+    }
+    #hud-right {
+      top: 14px;
+      right: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      align-items: center;
+      padding: 10px;
+    }
+    #radar {
+      width: 148px;
+      height: 176px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      display: block;
+    }
+    .btn-row {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 154px;
+    }
+    .btn-small {
+      background: rgba(255, 255, 255, 0.14);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .btn-small:hover { background: rgba(255, 255, 255, 0.28); }
+    .btn-small.active {
+      background: rgba(59, 130, 246, 0.58);
+      border-color: rgba(147, 197, 253, 0.85);
+    }
+    .btn-coop {
+      width: 100%;
+      background: linear-gradient(90deg, #2563eb, #0284c7);
+      color: #fff;
+      border: none;
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-coop:hover { filter: brightness(1.1); }
+    #dash-bar-wrap {
+      width: 148px;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    #dash-bar {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8, #3b82f6);
+      transition: width 0.08s linear;
+    }
+    #toast {
+      position: fixed;
+      top: 68px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(22, 163, 74, 0.94);
+      color: #fff;
+      padding: 9px 20px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s, transform 0.25s;
+      z-index: 30;
+      white-space: nowrap;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.66);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-card {
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 18px;
+      padding: 22px 24px;
+      max-width: 480px;
+      width: 100%;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .modal-header h2 {
+      font-size: 18px;
+      color: #93c5fd;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      padding: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: rgba(37, 99, 235, 0.45);
+      border-color: #60a5fa;
+      color: #fff;
+    }
+    .step-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 11px 12px;
+      margin-bottom: 10px;
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+    .step-title {
+      font-weight: 600;
+      color: #fde68a;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    textarea.code-box {
+      width: 100%;
+      height: 68px;
+      background: #020617;
+      color: #38bdf8;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      resize: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .btn-primary {
+      background: linear-gradient(90deg, #2563eb, #3b82f6);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary:hover { filter: brightness(1.1); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .net-log {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-top: 8px;
+      min-height: 18px;
+    }
+
+    #touch-dpad {
+      position: fixed;
+      bottom: 18px;
+      left: 18px;
+      display: grid;
+      grid-template-columns: repeat(3, 44px);
+      grid-template-rows: repeat(3, 44px);
+      gap: 5px;
+      z-index: 10;
+    }
+    #touch-actions {
+      position: fixed;
+      bottom: 22px;
+      right: 18px;
+      display: flex;
+      gap: 8px;
+      z-index: 10;
+    }
+    .ctrl-btn {
+      background: rgba(15, 23, 42, 0.6);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 11px;
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+    }
+    .ctrl-btn.action {
+      width: 56px;
+      height: 46px;
+      font-size: 12px;
+    }
+    .ctrl-btn:active, .ctrl-btn.active {
+      background: rgba(37, 99, 235, 0.85);
+      transform: scale(0.95);
+    }
+    .empty { visibility: hidden; }
+    noscript {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 16px;
+      padding: 24px;
+      text-align: center;
+      z-index: 999;
+    }
+    @media (max-width: 780px) {
+      #hud-help { display: none; }
+      #radar { width: 112px; height: 132px; }
+      #dash-bar-wrap { width: 112px; }
+    }
+  </style>
+</head>
+<body>
+  <noscript>当前预览环境未启用 JavaScript，请将此 HTML 文件下载到本地后，用 Chrome / Edge / Safari 浏览器打开。</noscript>
+
+  <canvas id="scene"></canvas>
+
+  <div id="hud-help" class="hud-panel">
+    <h1>天安门广场 · 双人联机追捕</h1>
+    <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>方向键</kbd>：巡逻移动</div>
+    <div><kbd>Shift</kbd>：快跑 &nbsp; <kbd>E</kbd>：警笛冲刺 &nbsp; <kbd>Space</kbd>：跳</div>
+    <div><kbd>Q</kbd>：向队友发位置信号 &nbsp; <kbd>鼠标拖拽</kbd>：视角</div>
+    <div><kbd>V</kbd>：第一/第三人称 &nbsp; <kbd>T</kbd>：昼夜 &nbsp; <kbd>R</kbd>：重开</div>
+    <div style="color:#fde68a;margin-top:4px;">点右上角「双人联机」可与另一台电脑组队！</div>
+  </div>
+
+  <div id="hud-mission" class="hud-panel">
+    <span id="badge-net" class="badge-net">单人巡逻</span>
+    <span id="hud-caught">已抓获：0 / 5</span>
+    <span id="hud-timer">00:00</span>
+  </div>
+
+  <div id="hud-right" class="hud-panel">
+    <button id="btn-open-coop" class="btn-coop" type="button">双人联机 (WebRTC)</button>
+    <canvas id="radar" width="148" height="176"></canvas>
+    <div style="font-size:11px;color:#94a3b8;width:100%;display:flex;justify-content:space-between;">
+      <span>冲刺能量 (E)</span>
+      <span id="loc-mini">国旗杆广场</span>
+    </div>
+    <div id="dash-bar-wrap"><div id="dash-bar"></div></div>
+    <div class="btn-row">
+      <button id="btn-ping" class="btn-small" type="button">呼叫队友(Q)</button>
+      <button id="btn-view" class="btn-small" type="button">第三人称</button>
+      <button id="btn-time" class="btn-small" type="button">白天</button>
+      <button id="btn-restart" class="btn-small" type="button">重开</button>
+    </div>
+  </div>
+
+  <div id="toast">欢迎来到天安门广场！</div>
+
+  <!-- WebRTC P2P Coop Modal -->
+  <div id="coop-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>双人直连组队 (WebRTC)</h2>
+        <button id="btn-close-coop" class="btn-small" type="button">关闭</button>
+      </div>
+
+      <div class="tabs">
+        <button id="tab-host" class="tab-btn active" type="button">我是房主 (1号警察)</button>
+        <button id="tab-guest" class="tab-btn" type="button">我是队友 (2号警察)</button>
+      </div>
+
+      <!-- Host Flow -->
+      <div id="pane-host">
+        <div class="step-box">
+          <div class="step-title">
+            <span>第 1 步：生成房间邀请码并发给队友</span>
+            <button id="btn-create-offer" class="btn-primary" type="button">创建房间</button>
+          </div>
+          <textarea id="host-offer-out" class="code-box" readonly placeholder="点击「创建房间」后等待 1~2 秒生成邀请码..."></textarea>
+          <div style="margin-top:6px;text-align:right;">
+            <button id="btn-copy-offer" class="btn-small" type="button">复制邀请码</button>
+          </div>
+        </div>
+        <div class="step-box">
+          <div class="step-title">
+            <span>第 2 步：粘贴队友发回的确认码</span>
+            <button id="btn-accept-answer" class="btn-primary" type="button">确认连接</button>
+          </div>
+          <textarea id="host-answer-in" class="code-box" placeholder="把队友发来的「确认码」粘贴到这里，然后点「确认连接」..."></textarea>
+        </div>
+      </div>
+
+      <!-- Guest Flow -->
+      <div id="pane-guest" style="display:none;">
+        <div class="step-box">
+          <div class="step-title">
+            <span>第 1 步：粘贴房主的邀请码</span>
+            <button id="btn-create-answer" class="btn-primary" type="button">生成确认码</button>
+          </div>
+          <textarea id="guest-offer-in" class="code-box" placeholder="把房主发来的「邀请码」粘贴到这里，然后点「生成确认码」..."></textarea>
+        </div>
+        <div class="step-box">
+          <div class="step-title">
+            <span>第 2 步：复制确认码发回给房主</span>
+            <button id="btn-copy-answer" class="btn-small" type="button">复制确认码</button>
+          </div>
+          <textarea id="guest-answer-out" class="code-box" readonly placeholder="生成后发给房主，房主点「确认连接」后自动加入！"></textarea>
+        </div>
+      </div>
+
+      <div id="net-log" class="net-log">状态：尚未联机（当前可随时单人游玩）</div>
+    </div>
+  </div>
+
+  <!-- Victory Modal -->
+  <div id="victory-modal" class="modal-backdrop">
+    <div class="modal-card" style="text-align:center;max-width:360px;">
+      <h2 style="font-size:22px;color:#fde047;margin-bottom:10px;">全员抓获！任务完成</h2>
+      <p id="victory-text" style="font-size:14px;color:#cbd5e1;margin-bottom:18px;line-height:1.7;white-space:pre-line;"></p>
+      <button id="btn-play-again" class="btn-primary" type="button">再来一局</button>
+    </div>
+  </div>
+
+  <div id="touch-dpad" aria-label="方向控制">
+    <div class="empty"></div>
+    <button id="btn-up" class="ctrl-btn" type="button">▲</button>
+    <div class="empty"></div>
+    <button id="btn-left" class="ctrl-btn" type="button">◀</button>
+    <div class="empty"></div>
+    <button id="btn-right" class="ctrl-btn" type="button">▶</button>
+    <div class="empty"></div>
+    <button id="btn-down" class="ctrl-btn" type="button">▼</button>
+    <div class="empty"></div>
+  </div>
+
+  <div id="touch-actions" aria-label="动作控制">
+    <button id="btn-dash" class="ctrl-btn action" type="button">冲刺</button>
+    <button id="btn-sprint" class="ctrl-btn action" type="button">快跑</button>
+    <button id="btn-jump" class="ctrl-btn action" type="button">跳跃</button>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+    const radarCanvas = document.getElementById('radar');
+    const rctx = radarCanvas.getContext('2d');
+    const caughtEl = document.getElementById('hud-caught');
+    const timerEl = document.getElementById('hud-timer');
+    const locMiniEl = document.getElementById('loc-mini');
+    const dashBarEl = document.getElementById('dash-bar');
+    const toastEl = document.getElementById('toast');
+    const badgeNet = document.getElementById('badge-net');
+    const victoryModal = document.getElementById('victory-modal');
+    const victoryText = document.getElementById('victory-text');
+    const btnView = document.getElementById('btn-view');
+    const btnTime = document.getElementById('btn-time');
+    const coopModal = document.getElementById('coop-modal');
+    const netLog = document.getElementById('net-log');
+
+    let width = 960, height = 640, dpr = 1;
+    function resize() {
+      width = Math.max(window.innerWidth || document.documentElement.clientWidth || 960, 320);
+      height = Math.max(window.innerHeight || document.documentElement.clientHeight || 640, 320);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    // --- Synthesized Sound Effects ---
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    function playTone(freq, dur, type, vol, delay) {
+      try {
+        ensureAudio();
+        if (!audioCtx) return;
+        const t0 = audioCtx.currentTime + (delay || 0);
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(vol || 0.12, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t0);
+        osc.stop(t0 + dur);
+      } catch (_) {}
+    }
+    function sfxCatch() {
+      playTone(587, 0.12, 'triangle', 0.14, 0);
+      playTone(880, 0.22, 'triangle', 0.15, 0.09);
+    }
+    function sfxDash() {
+      playTone(720, 0.09, 'sawtooth', 0.06, 0);
+      playTone(960, 0.12, 'sawtooth', 0.06, 0.08);
+    }
+    function sfxPing() {
+      playTone(1046, 0.1, 'sine', 0.1, 0);
+      playTone(1318, 0.16, 'sine', 0.1, 0.1);
+    }
+    function sfxVictory() {
+      [523, 659, 784, 1046].forEach((f, idx) => playTone(f, 0.22, 'triangle', 0.14, idx * 0.11));
+    }
+
+    // --- Vector Math ---
+    function vSub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+    function vDot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+    function vCross(a, b) {
+      return [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+      ];
+    }
+    function vNorm(a) {
+      const l = Math.hypot(a[0], a[1], a[2]) || 1;
+      return [a[0] / l, a[1] / l, a[2] / l];
+    }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function lerpAngle(a, b, t) {
+      let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+      if (diff < -Math.PI) diff += Math.PI * 2;
+      return a + diff * t;
+    }
+
+    const THEMES = [
+      {
+        name: '白天', skyTop: '#6cb4f5', skyMid: '#c6e4ff', skyBot: '#edf6ff',
+        sun: vNorm([0.5, 0.85, 0.45]), ambient: 0.56, diffuse: 0.44, tint: [1, 1, 1], emissiveBoost: 0,
+      },
+      {
+        name: '黄昏', skyTop: '#3b4a7a', skyMid: '#d97757', skyBot: '#f9cb8b',
+        sun: vNorm([-0.75, 0.35, 0.55]), ambient: 0.48, diffuse: 0.52, tint: [1.06, 0.92, 0.80], emissiveBoost: 0.35,
+      },
+      {
+        name: '夜景', skyTop: '#081024', skyMid: '#132245', skyBot: '#21345e',
+        sun: vNorm([0.2, 0.9, 0.3]), ambient: 0.34, diffuse: 0.24, tint: [0.76, 0.84, 1.05], emissiveBoost: 1.0,
+      },
+    ];
+    let themeIdx = 0;
+
+    function shadeColor(rgb, intensity, theme, emissive) {
+      if (emissive && theme.emissiveBoost > 0) {
+        const boost = 0.78 + 0.42 * theme.emissiveBoost;
+        return 'rgb(' +
+          Math.min(255, Math.round(rgb[0] * boost)) + ',' +
+          Math.min(255, Math.round(rgb[1] * boost)) + ',' +
+          Math.min(255, Math.round(rgb[2] * boost)) + ')';
+      }
+      return 'rgb(' +
+        Math.max(0, Math.min(255, Math.round(rgb[0] * intensity * theme.tint[0]))) + ',' +
+        Math.max(0, Math.min(255, Math.round(rgb[1] * intensity * theme.tint[1]))) + ',' +
+        Math.max(0, Math.min(255, Math.round(rgb[2] * intensity * theme.tint[2]))) + ')';
+    }
+
+    // --- Geometry Builders ---
+    function transformPoint(p, pos, rotY, rotX) {
+      let x = p[0], y = p[1], z = p[2];
+      if (rotX) {
+        const cx = Math.cos(rotX), sx = Math.sin(rotX);
+        const ny = y * cx - z * sx, nz = y * sx + z * cx;
+        y = ny; z = nz;
+      }
+      if (rotY) {
+        const cy = Math.cos(rotY), sy = Math.sin(rotY);
+        const nx = x * cy + z * sy, nz = -x * sy + z * cy;
+        x = nx; z = nz;
+      }
+      return [x + pos[0], y + pos[1], z + pos[2]];
+    }
+
+    function pushBox(list, sx, sy, sz, offset, pos, rotY, rotX, color, opts) {
+      const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+      const ox = offset[0], oy = offset[1], oz = offset[2];
+      const local = [
+        [ox - hx, oy - hy, oz + hz], [ox + hx, oy - hy, oz + hz],
+        [ox + hx, oy + hy, oz + hz], [ox - hx, oy + hy, oz + hz],
+        [ox - hx, oy - hy, oz - hz], [ox + hx, oy - hy, oz - hz],
+        [ox + hx, oy + hy, oz - hz], [ox - hx, oy + hy, oz - hz],
+      ];
+      const w = local.map((p) => transformPoint(p, pos, rotY, rotX));
+      const faces = [
+        [0, 1, 2, 3], [5, 4, 7, 6], [4, 0, 3, 7],
+        [1, 5, 6, 2], [3, 2, 6, 7], [4, 5, 1, 0],
+      ];
+      const outline = opts && opts.outline;
+      const emissive = opts && opts.emissive;
+      for (let i = 0; i < faces.length; i++) {
+        const f = faces[i];
+        list.push({
+          verts: [w[f[0]], w[f[1]], w[f[2]], w[f[3]]],
+          color: color, cull: true, outline: outline || false, emissive: emissive || false,
+        });
+      }
+    }
+
+    function pushRoof(list, bw, bd, tw, td, h, baseY, pos, color, opts) {
+      const hbw = bw / 2, hbd = bd / 2, htw = tw / 2, htd = td / 2;
+      const y0 = baseY, y1 = baseY + h;
+      const w = [
+        [-hbw, y0, hbd], [hbw, y0, hbd], [hbw, y0, -hbd], [-hbw, y0, -hbd],
+        [-htw, y1, htd], [htw, y1, htd], [htw, y1, -htd], [-htw, y1, -htd],
+      ].map((p) => [p[0] + pos[0], p[1] + pos[1], p[2] + pos[2]]);
+      const faces = [[0, 1, 5, 4], [2, 3, 7, 6], [3, 0, 4, 7], [1, 2, 6, 5], [4, 5, 6, 7]];
+      const outline = opts && opts.outline;
+      for (let i = 0; i < faces.length; i++) {
+        const f = faces[i];
+        list.push({
+          verts: [w[f[0]], w[f[1]], w[f[2]], w[f[3]]],
+          color: color, cull: true, outline: outline || false, emissive: false,
+        });
+      }
+    }
+
+    function pushPyramid(list, r, h, baseY, pos, color) {
+      const y0 = baseY, y1 = baseY + h;
+      const c = [
+        [pos[0], y0, pos[2] + r], [pos[0] + r, y0, pos[2]],
+        [pos[0], y0, pos[2] - r], [pos[0] - r, y0, pos[2]],
+      ];
+      const tip = [pos[0], y1, pos[2]];
+      for (let i = 0; i < 4; i++) {
+        list.push({
+          verts: [c[i], c[(i + 1) % 4], tip],
+          color: color, cull: true, outline: false, emissive: false,
+        });
+      }
+    }
+
+    // --- Colors ---
+    const C_RED_WALL = [178, 42, 42], C_DARK_RED = [138, 28, 32];
+    const C_GOLD_ROOF = [228, 178, 44], C_GOLD_TRIM = [245, 206, 86];
+    const C_MARBLE = [238, 236, 230], C_STONE = [212, 208, 198];
+    const C_CREAM = [226, 218, 198], C_SANDSTONE = [214, 202, 180];
+    const C_GRANITE = [194, 190, 184], C_DARK_GATE = [54, 24, 26];
+    const C_GRAY_BRICK = [128, 134, 142], C_GRAY_ROOF = [92, 100, 110];
+    const C_GREEN_TRIM = [64, 134, 92], C_WATER = [72, 162, 214];
+    const C_ROAD = [82, 88, 98], C_LAWN = [104, 164, 92];
+    const C_PINE = [52, 118, 72], C_LAMP = [255, 244, 204], C_LANTERN = [235, 58, 48];
+
+    // --- Build Tiananmen Square Map ---
+    const staticFaces = [], groundTiles = [], colliders = [];
+    function addCollider(cx, cz, sx, sz) {
+      colliders.push({ minX: cx - sx / 2, maxX: cx + sx / 2, minZ: cz - sz / 2, maxZ: cz + sz / 2 });
+    }
+
+    const TILE = 8;
+    for (let gx = -48; gx < 48; gx += TILE) {
+      for (let gz = -56; gz < 68; gz += TILE) {
+        const cx = gx + TILE / 2, cz = gz + TILE / 2;
+        let col = (((gx / TILE + gz / TILE) & 1) === 0) ? [216, 212, 204] : [208, 204, 196];
+        if (cz >= -36 && cz <= -28) col = C_ROAD;
+        else if (cz > -44 && cz < -36 && Math.abs(cx) > 14) col = C_WATER;
+        else if (cz > -26 && cz < 50 && Math.abs(cx) >= 24 && Math.abs(cx) <= 32) col = C_LAWN;
+        else if (Math.abs(cx) <= 4 && cz > -28 && cz < 52) col = [226, 220, 208];
+        groundTiles.push({
+          verts: [[gx, 0, gz + TILE], [gx + TILE, 0, gz + TILE], [gx + TILE, 0, gz], [gx, 0, gz]],
+          color: col,
+        });
+      }
+    }
+    groundTiles.push({ verts: [[-16, 0.01, -37], [16, 0.01, -37], [16, 0.01, -43], [-16, 0.01, -43]], color: C_WATER });
+    for (let lx = -44; lx <= 44; lx += 8) {
+      groundTiles.push({
+        verts: [[lx - 1.8, 0.02, -31.7], [lx + 1.8, 0.02, -31.7], [lx + 1.8, 0.02, -32.3], [lx - 1.8, 0.02, -32.3]],
+        color: [242, 244, 248],
+      });
+    }
+
+    // Jinshui Bridges & Huabiao
+    [-11, -5.5, 0, 5.5, 11].forEach((bx, idx) => {
+      const bw = idx === 2 ? 3.2 : 2.3;
+      pushBox(staticFaces, bw, 0.35, 6.4, [0, 0.175, 0], [bx, 0, -40], 0, 0, C_MARBLE, { outline: true });
+      pushBox(staticFaces, 0.22, 0.65, 6.4, [-bw / 2 + 0.11, 0.65, 0], [bx, 0, -40], 0, 0, C_MARBLE, { outline: true });
+      pushBox(staticFaces, 0.22, 0.65, 6.4, [bw / 2 - 0.11, 0.65, 0], [bx, 0, -40], 0, 0, C_MARBLE, { outline: true });
+    });
+    [-14.5, 14.5].forEach((hx) => {
+      pushBox(staticFaces, 1.8, 0.5, 1.8, [0, 0.25, 0], [hx, 0, -37.2], 0, 0, C_MARBLE, { outline: true });
+      pushBox(staticFaces, 0.65, 6.2, 0.65, [0, 3.6, 0], [hx, 0, -37.2], 0, 0, C_MARBLE, { outline: true });
+      pushBox(staticFaces, 2.2, 0.35, 0.32, [0, 5.9, 0], [hx, 0, -37.2], 0, 0, C_MARBLE, { outline: true });
+      pushBox(staticFaces, 1.1, 0.45, 1.1, [0, 6.9, 0], [hx, 0, -37.2], 0, 0, C_MARBLE, { outline: true });
+      addCollider(hx, -37.2, 1.8, 1.8);
+    });
+
+    // Tiananmen Rostrum
+    const TAM_Z = -49;
+    pushBox(staticFaces, 40, 0.9, 10.6, [0, 0.45, 0], [0, 0, TAM_Z], 0, 0, C_MARBLE, { outline: true });
+    pushBox(staticFaces, 38.5, 7.2, 9.6, [0, 4.5, 0], [0, 0, TAM_Z], 0, 0, C_RED_WALL, { outline: true });
+    [-11, -5.5, 0, 5.5, 11].forEach((gx, idx) => {
+      const gw = idx === 2 ? 2.8 : 2.0, gh = idx === 2 ? 4.4 : 3.5;
+      pushBox(staticFaces, gw, gh, 0.35, [gx, 0.9 + gh / 2, 4.72], [0, 0, TAM_Z], 0, 0, C_DARK_GATE, {});
+    });
+    pushBox(staticFaces, 2.3, 2.8, 0.22, [0, 6.4, 4.86], [0, 0, TAM_Z], 0, 0, C_GOLD_TRIM, { outline: true });
+    pushBox(staticFaces, 1.9, 2.4, 0.26, [0, 6.4, 4.88], [0, 0, TAM_Z], 0, 0, [196, 152, 116], {});
+    pushBox(staticFaces, 9.5, 1.4, 0.2, [-10.5, 6.3, 4.84], [0, 0, TAM_Z], 0, 0, C_DARK_RED, { outline: true });
+    pushBox(staticFaces, 9.5, 1.4, 0.2, [10.5, 6.3, 4.84], [0, 0, TAM_Z], 0, 0, C_DARK_RED, { outline: true });
+    pushBox(staticFaces, 39.2, 0.65, 10.0, [0, 8.42, 0], [0, 0, TAM_Z], 0, 0, C_MARBLE, { outline: true });
+    pushBox(staticFaces, 28, 4.6, 6.8, [0, 11.0, 0], [0, 0, TAM_Z], 0, 0, C_RED_WALL, { outline: true });
+    pushBox(staticFaces, 28.6, 0.75, 7.2, [0, 13.1, 0], [0, 0, TAM_Z], 0, 0, C_GOLD_TRIM, {});
+    [-11, -7.5, -4, -1.5, 1.5, 4, 7.5, 11].forEach((lx) => {
+      pushBox(staticFaces, 0.65, 0.78, 0.65, [lx, 12.1, 3.8], [0, 0, TAM_Z], 0, 0, C_LANTERN, { emissive: true });
+    });
+    pushRoof(staticFaces, 33.5, 10.2, 26.5, 6.8, 2.1, 13.3, [0, 0, TAM_Z], C_GOLD_ROOF, { outline: true });
+    pushBox(staticFaces, 24.5, 1.6, 5.6, [0, 16.1, 0], [0, 0, TAM_Z], 0, 0, C_DARK_RED, {});
+    pushRoof(staticFaces, 29.5, 8.6, 17.5, 1.1, 3.6, 16.9, [0, 0, TAM_Z], C_GOLD_ROOF, { outline: true });
+    pushBox(staticFaces, 18.0, 0.65, 0.75, [0, 20.8, 0], [0, 0, TAM_Z], 0, 0, C_GOLD_TRIM, {});
+    [-29, 29].forEach((vx) => {
+      pushBox(staticFaces, 13, 2.8, 6.5, [0, 1.4, 0], [vx, 0, -45.5], 0, 0, C_RED_WALL, { outline: true });
+      pushBox(staticFaces, 13.4, 0.45, 6.9, [0, 3.0, 0], [vx, 0, -45.5], 0, 0, C_MARBLE, { outline: true });
+      addCollider(vx, -45.5, 13.4, 6.9);
+    });
+    addCollider(0, TAM_Z, 40, 10.6);
+
+    // Flagpole, Monument, Memorial Hall, Zhengyangmen, Great Hall, Museum
+    const FLAG_Z = -18;
+    pushBox(staticFaces, 5.6, 0.45, 5.6, [0, 0.225, 0], [0, 0, FLAG_Z], 0, 0, C_MARBLE, { outline: true });
+    pushBox(staticFaces, 3.4, 0.75, 3.4, [0, 0.82, 0], [0, 0, FLAG_Z], 0, 0, C_MARBLE, { outline: true });
+    pushBox(staticFaces, 0.24, 16.5, 0.24, [0, 9.2, 0], [0, 0, FLAG_Z], 0, 0, [226, 232, 240], {});
+    pushBox(staticFaces, 0.55, 0.55, 0.55, [0, 17.6, 0], [0, 0, FLAG_Z], 0, 0, C_GOLD_TRIM, { emissive: true });
+    addCollider(0, FLAG_Z, 5.6, 5.6);
+
+    const MON_Z = 6;
+    pushBox(staticFaces, 13.5, 0.7, 13.5, [0, 0.35, 0], [0, 0, MON_Z], 0, 0, C_MARBLE, { outline: true });
+    pushBox(staticFaces, 10.2, 1.0, 10.2, [0, 1.2, 0], [0, 0, MON_Z], 0, 0, C_MARBLE, { outline: true });
+    pushBox(staticFaces, 6.6, 2.2, 6.6, [0, 2.8, 0], [0, 0, MON_Z], 0, 0, C_GRANITE, { outline: true });
+    pushBox(staticFaces, 3.8, 12.2, 2.1, [0, 10.0, 0], [0, 0, MON_Z], 0, 0, [218, 214, 206], { outline: true });
+    pushBox(staticFaces, 0.45, 7.6, 0.14, [0, 10.2, -1.08], [0, 0, MON_Z], 0, 0, C_GOLD_TRIM, { emissive: true });
+    pushRoof(staticFaces, 5.2, 3.3, 2.8, 0.6, 1.6, 16.1, [0, 0, MON_Z], C_GRANITE, { outline: true });
+    addCollider(0, MON_Z, 13.5, 13.5);
+
+    const MAU_Z = 34;
+    pushBox(staticFaces, 23, 1.8, 20, [0, 0.9, 0], [0, 0, MAU_Z], 0, 0, [152, 64, 58], { outline: true });
+    pushBox(staticFaces, 17.5, 7.2, 14.5, [0, 5.4, 0], [0, 0, MAU_Z], 0, 0, C_CREAM, { outline: true });
+    for (let px = -9.5; px <= 9.5; px += 3.8) {
+      pushBox(staticFaces, 0.72, 7.2, 0.72, [px, 5.4, -8.8], [0, 0, MAU_Z], 0, 0, C_MARBLE, { outline: true });
+      pushBox(staticFaces, 0.72, 7.2, 0.72, [px, 5.4, 8.8], [0, 0, MAU_Z], 0, 0, C_MARBLE, { outline: true });
+    }
+    for (let pz = -5.5; pz <= 5.5; pz += 3.66) {
+      pushBox(staticFaces, 0.72, 7.2, 0.72, [-10.2, 5.4, pz], [0, 0, MAU_Z], 0, 0, C_MARBLE, { outline: true });
+      pushBox(staticFaces, 0.72, 7.2, 0.72, [10.2, 5.4, pz], [0, 0, MAU_Z], 0, 0, C_MARBLE, { outline: true });
+    }
+    pushRoof(staticFaces, 23.6, 20.6, 21.0, 18.0, 1.3, 9.0, [0, 0, MAU_Z], C_GOLD_ROOF, { outline: true });
+    pushBox(staticFaces, 19.6, 1.2, 16.6, [0, 10.9, 0], [0, 0, MAU_Z], 0, 0, C_MARBLE, {});
+    pushRoof(staticFaces, 20.6, 17.6, 18.0, 15.0, 1.1, 11.5, [0, 0, MAU_Z], C_GOLD_ROOF, { outline: true });
+    addCollider(0, MAU_Z, 23, 20);
+
+    const QM_Z = 58;
+    pushBox(staticFaces, 24, 6.2, 8.5, [0, 3.1, 0], [0, 0, QM_Z], 0, 0, C_GRAY_BRICK, { outline: true });
+    pushBox(staticFaces, 3.2, 4.0, 0.4, [0, 2.0, -4.15], [0, 0, QM_Z], 0, 0, C_DARK_GATE, {});
+    pushBox(staticFaces, 18, 4.2, 6.0, [0, 8.3, 0], [0, 0, QM_Z], 0, 0, C_RED_WALL, { outline: true });
+    pushRoof(staticFaces, 22, 8.5, 16.5, 5.2, 1.9, 10.3, [0, 0, QM_Z], C_GRAY_ROOF, { outline: true });
+    pushRoof(staticFaces, 18.5, 6.5, 11.0, 1.0, 3.0, 12.6, [0, 0, QM_Z], C_GRAY_ROOF, { outline: true });
+    addCollider(0, QM_Z, 24, 8.5);
+
+    const GH_X = -41, GH_Z = 8;
+    pushBox(staticFaces, 11, 1.5, 52, [0, 0.75, 0], [GH_X, 0, GH_Z], 0, 0, C_STONE, { outline: true });
+    pushBox(staticFaces, 9.5, 11.0, 50, [-0.5, 7.0, 0], [GH_X, 0, GH_Z], 0, 0, C_CREAM, { outline: true });
+    pushBox(staticFaces, 3.2, 12.0, 18, [4.6, 7.2, 0], [GH_X, 0, GH_Z], 0, 0, C_CREAM, { outline: true });
+    for (let cz = -20; cz <= 20; cz += 4) pushBox(staticFaces, 0.85, 10.5, 0.85, [5.4, 6.75, cz], [GH_X, 0, GH_Z], 0, 0, C_MARBLE, { outline: true });
+    pushBox(staticFaces, 12.2, 0.9, 51.2, [0.4, 12.9, 0], [GH_X, 0, GH_Z], 0, 0, C_GOLD_ROOF, { outline: true });
+    pushBox(staticFaces, 12.5, 0.55, 51.5, [0.5, 13.6, 0], [GH_X, 0, GH_Z], 0, 0, C_GREEN_TRIM, {});
+    pushBox(staticFaces, 0.3, 1.8, 1.8, [6.25, 11.4, 0], [GH_X, 0, GH_Z], 0, 0, C_GOLD_TRIM, { emissive: true });
+    addCollider(GH_X, GH_Z, 12.5, 52);
+
+    const NM_X = 41, NM_Z = 8;
+    pushBox(staticFaces, 11, 1.5, 52, [0, 0.75, 0], [NM_X, 0, NM_Z], 0, 0, C_STONE, { outline: true });
+    pushBox(staticFaces, 9.5, 11.2, 50, [0.5, 7.1, 0], [NM_X, 0, NM_Z], 0, 0, C_SANDSTONE, { outline: true });
+    for (let cz = -20; cz <= 20; cz += 4) pushBox(staticFaces, 0.9, 10.4, 0.9, [-5.0, 6.7, cz], [NM_X, 0, NM_Z], 0, 0, C_SANDSTONE, { outline: true });
+    pushBox(staticFaces, 0.4, 6.5, 14, [-4.3, 4.8, 0], [NM_X, 0, NM_Z], 0, 0, [74, 58, 48], {});
+    pushBox(staticFaces, 12.0, 1.1, 51.0, [-0.3, 13.1, 0], [NM_X, 0, NM_Z], 0, 0, C_GOLD_ROOF, { outline: true });
+    pushBox(staticFaces, 12.3, 0.5, 51.3, [-0.4, 13.9, 0], [NM_X, 0, NM_Z], 0, 0, C_RED_WALL, {});
+    addCollider(NM_X, NM_Z, 12.5, 52);
+
+    function addLamp(x, z) {
+      pushBox(staticFaces, 0.22, 5.2, 0.22, [0, 2.6, 0], [x, 0, z], 0, 0, [215, 220, 226], {});
+      pushBox(staticFaces, 0.65, 0.65, 0.65, [0, 5.5, 0], [x, 0, z], 0, 0, C_LAMP, { emissive: true });
+      pushBox(staticFaces, 1.35, 0.42, 0.42, [0, 4.9, 0], [x, 0, z], 0, 0, C_LAMP, { emissive: true });
+    }
+    for (let lx = -32; lx <= 32; lx += 16) { addLamp(lx, -27.5); addLamp(lx, -36.5); }
+    for (let lz = -16; lz <= 40; lz += 14) { addLamp(-23, lz); addLamp(23, lz); }
+
+    function addPine(x, z, s) {
+      pushBox(staticFaces, 0.4 * s, 1.2 * s, 0.4 * s, [0, 0.6 * s, 0], [x, 0, z], 0, 0, [104, 72, 48], {});
+      pushPyramid(staticFaces, 1.35 * s, 2.4 * s, 1.1 * s, [x, 0, z], C_PINE);
+      pushPyramid(staticFaces, 1.0 * s, 2.0 * s, 2.4 * s, [x, 0, z], [44, 102, 62]);
+    }
+    for (let tz = -18; tz <= 44; tz += 12) { addPine(-28, tz, 1.05); addPine(28, tz, 1.05); }
+    [-16, 16].forEach((tx) => { addPine(tx, 26, 1.15); addPine(tx, 42, 1.15); });
+
+    function resolveCollisions(entity) {
+      entity.x = Math.max(-33, Math.min(33, entity.x));
+      entity.z = Math.max(-41, Math.min(50, entity.z));
+      for (let i = 0; i < colliders.length; i++) {
+        const b = colliders[i];
+        const cx = Math.max(b.minX, Math.min(entity.x, b.maxX));
+        const cz = Math.max(b.minZ, Math.min(entity.z, b.maxZ));
+        const dx = entity.x - cx, dz = entity.z - cz;
+        const dist = Math.hypot(dx, dz);
+        if (dist < entity.radius) {
+          if (dist > 0.0001) {
+            const push = entity.radius - dist;
+            entity.x += (dx / dist) * push;
+            entity.z += (dz / dist) * push;
+          } else {
+            entity.z = b.maxZ + entity.radius;
+          }
+        }
+      }
+    }
+
+    // --- Multiplayer & Game State ---
+    const THIEF_SPAWNS = [
+      { name: '鬼手阿三', x: -16, z: -24 },
+      { name: '飞毛腿老六', x: 18, z: -14 },
+      { name: '黑猫杰克', x: -18, z: 16 },
+      { name: '影狐小七', x: 17, z: 22 },
+      { name: '金牙大盗', x: 0, z: 48 },
+    ];
+
+    // net.role: 'solo' | 'host' | 'guest'
+    const net = {
+      role: 'solo',
+      connected: false,
+      pc: null,
+      dc: null,
+      lastSend: 0,
+    };
+
+    // Local player (1P when solo/host, 2P when guest)
+    const player = {
+      x: -2, y: 0, z: -8,
+      velY: 0, onGround: true,
+      facing: Math.PI, walkPhase: 0, radius: 0.55,
+      moving: false, sprinting: false,
+      dashEnergy: 100, dashTimer: 0,
+    };
+
+    // Remote partner police
+    const partner = {
+      active: false,
+      x: 2, y: 0, z: -8,
+      tx: 2, ty: 0, tz: -8,
+      facing: Math.PI, tfacing: Math.PI,
+      walkPhase: 0, moving: false, sprinting: false, dashTimer: 0,
+    };
+
+    // Radar ping from partner
+    const pingMarker = { active: false, x: 0, z: 0, timer: 0 };
+
+    const cam = {
+      firstPerson: false,
+      yaw: 0, pitch: 0.30, dist: 9.5,
+      pos: [-2, 4.8, 1.5],
+    };
+
+    let thieves = [];
+    let caughtCount = 0;
+    let p1Caught = 0;
+    let p2Caught = 0;
+    let gameElapsed = 0;
+    let gameFinished = false;
+    let toastTimer = null;
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2500);
+    }
+
+    function randomWaypoint() {
+      const spots = [
+        [-20, -25], [20, -25], [-16, -6], [16, -6],
+        [-20, 14], [20, 14], [-18, 34], [18, 34],
+        [-10, 48], [10, 48], [0, -32], [0, -4], [0, 20],
+      ];
+      const s = spots[Math.floor(Math.random() * spots.length)];
+      return [s[0] + (Math.random() - 0.5) * 6, s[1] + (Math.random() - 0.5) * 6];
+    }
+
+    function sendNet(obj) {
+      if (net.dc && net.dc.readyState === 'open') {
+        try { net.dc.send(JSON.stringify(obj)); } catch (_) {}
+      }
+    }
+
+    function resetPositions() {
+      if (net.role === 'guest') {
+        player.x = 2.5; player.z = -8;
+      } else {
+        player.x = -2.5; player.z = -8;
+      }
+      player.y = 0; player.velY = 0; player.onGround = true;
+      player.facing = Math.PI;
+      player.dashEnergy = 100; player.dashTimer = 0;
+      cam.yaw = 0;
+      cam.pitch = cam.firstPerson ? -0.04 : 0.30;
+    }
+
+    function startNewGame(fromNetwork) {
+      if (net.role === 'guest' && !fromNetwork) {
+        sendNet({ type: 'req_restart' });
+        showToast('已向房主请求重新开局...');
+        return;
+      }
+      resetPositions();
+      thieves = THIEF_SPAWNS.map((sp) => {
+        const wp = randomWaypoint();
+        return {
+          name: sp.name,
+          x: sp.x, y: 0, z: sp.z,
+          tx: sp.x, tz: sp.z, tfacing: 0,
+          radius: 0.55,
+          facing: Math.random() * Math.PI * 2,
+          walkPhase: Math.random() * 6,
+          caught: false, alert: false,
+          wpX: wp[0], wpZ: wp[1],
+          jitter: (Math.random() - 0.5) * 0.6,
+        };
+      });
+      caughtCount = 0; p1Caught = 0; p2Caught = 0;
+      gameElapsed = 0; gameFinished = false;
+      caughtEl.textContent = '已抓获：0 / ' + thieves.length;
+      timerEl.textContent = '00:00';
+      victoryModal.classList.remove('show');
+      if (net.role === 'host' && net.connected) {
+        sendNet({ type: 'restart' });
+      }
+      showToast(net.connected ? '双人联机巡逻开始！配合围堵 5 名小偷！' : '巡逻开始！看右侧雷达红点追捕小偷！');
+    }
+
+    function triggerDash() {
+      if (player.dashEnergy >= 45 && player.dashTimer <= 0 && !gameFinished) {
+        player.dashEnergy = Math.max(0, player.dashEnergy - 45);
+        player.dashTimer = 0.65;
+        sfxDash();
+      }
+    }
+
+    function triggerPing() {
+      pingMarker.active = true;
+      pingMarker.x = player.x;
+      pingMarker.z = player.z;
+      pingMarker.timer = 4.5;
+      sfxPing();
+      if (net.connected) {
+        sendNet({ type: 'ping', x: player.x, z: player.z, who: net.role === 'host' ? '1号警察' : '2号警察' });
+        showToast('已向队友发送集合信号！');
+      } else {
+        showToast('当前为单人模式（联机后可呼叫队友）');
+      }
+    }
+
+    function showVictory() {
+      gameFinished = true;
+      sfxVictory();
+      const stars = gameElapsed < 30 ? '⭐⭐⭐ 黄金拍档！' : gameElapsed < 55 ? '⭐⭐ 默契搭档！' : '⭐ 任务圆满完成！';
+      const split = net.connected
+        ? '\n1号警察(房主) 抓获 ' + p1Caught + ' 人 ｜ 2号警察(队友) 抓获 ' + p2Caught + ' 人'
+        : '';
+      victoryText.textContent = '总用时 ' + formatTime(gameElapsed) + '，成功抓获全部 ' + thieves.length + ' 名小偷！' + split + '\n' + stars;
+      victoryModal.classList.add('show');
+    }
+
+    // --- WebRTC P2P Copy-Paste Signaling ---
+    // 国内优先的多节点 STUN 列表 + 海外备用，浏览器会并发探测
+    const RTC_CFG = {
+      iceServers: [
+        { urls: 'stun:stun.qq.com:3478' },
+        { urls: 'stun:stun.miwifi.com:3478' },
+        { urls: 'stun:stun.chat.bilibili.com:3478' },
+        { urls: 'stun:stun.cloudflare.com:3478' },
+        { urls: 'stun:stun.l.google.com:19302' },
+      ],
+    };
+
+    function encodeDesc(desc) {
+      return btoa(unescape(encodeURIComponent(JSON.stringify({ type: desc.type, sdp: desc.sdp }))));
+    }
+    function decodeDesc(str) {
+      const clean = (str || '').trim().replace(/\s+/g, '');
+      return JSON.parse(decodeURIComponent(escape(atob(clean))));
+    }
+
+    function summarizeIce(sdp) {
+      const hasPublic = /typ srflx/.test(sdp || '');
+      const hasHost = /typ host/.test(sdp || '');
+      if (hasPublic) return '已探测到公网穿透地址（支持跨网/局域网联机）';
+      if (hasHost) return '仅探测到局域网地址（同一 Wi-Fi 可连，跨网可能受限）';
+      return '未探测到有效地址，请检查网络或防火墙';
+    }
+
+    function waitIceComplete(pc) {
+      return new Promise((resolve) => {
+        if (pc.iceGatheringState === 'complete') return resolve();
+        const done = () => {
+          pc.removeEventListener('icegatheringstatechange', onState);
+          resolve();
+        };
+        const onState = () => {
+          if (pc.iceGatheringState === 'complete') done();
+        };
+        pc.addEventListener('icegatheringstatechange', onState);
+        setTimeout(done, 3500);
+      });
+    }
+
+    function closePeer() {
+      if (net.dc) { try { net.dc.close(); } catch (_) {} net.dc = null; }
+      if (net.pc) { try { net.pc.close(); } catch (_) {} net.pc = null; }
+      net.connected = false;
+      partner.active = false;
+      badgeNet.textContent = '单人巡逻';
+      badgeNet.classList.remove('online');
+    }
+
+    function bindDataChannel(dc, role) {
+      net.dc = dc;
+      net.role = role;
+      dc.onopen = () => {
+        net.connected = true;
+        partner.active = true;
+        badgeNet.textContent = role === 'host' ? '已联机 · 1P房主' : '已联机 · 2P队友';
+        badgeNet.classList.add('online');
+        netLog.textContent = '状态：连接成功！两名警察已进入同一广场！';
+        coopModal.classList.remove('show');
+        sfxPing();
+        if (role === 'host') startNewGame(true);
+        else resetPositions();
+      };
+      dc.onclose = () => {
+        net.connected = false;
+        partner.active = false;
+        net.role = 'solo';
+        badgeNet.textContent = '单人巡逻';
+        badgeNet.classList.remove('online');
+        showToast('队友已断开连接，切换回单人巡逻');
+      };
+      dc.onmessage = (ev) => {
+        let msg;
+        try { msg = JSON.parse(ev.data); } catch (_) { return; }
+        if (msg.type === 'p_state') {
+          partner.tx = msg.x; partner.ty = msg.y; partner.tz = msg.z;
+          partner.tfacing = msg.f;
+          partner.walkPhase = msg.wp;
+          partner.moving = msg.m;
+          partner.sprinting = msg.sp;
+          partner.dashTimer = msg.dt;
+        } else if (msg.type === 'world' && net.role === 'guest') {
+          // Partner is host (1P)
+          partner.tx = msg.h.x; partner.ty = msg.h.y; partner.tz = msg.h.z;
+          partner.tfacing = msg.h.f;
+          partner.walkPhase = msg.h.wp;
+          partner.moving = msg.h.m;
+          partner.sprinting = msg.h.sp;
+          partner.dashTimer = msg.h.dt;
+          gameElapsed = msg.t;
+          caughtCount = msg.cc; p1Caught = msg.p1; p2Caught = msg.p2;
+          caughtEl.textContent = '已抓获：' + caughtCount + ' / ' + thieves.length;
+          timerEl.textContent = formatTime(gameElapsed);
+          for (let i = 0; i < msg.th.length && i < thieves.length; i++) {
+            const s = msg.th[i];
+            thieves[i].tx = s[0]; thieves[i].tz = s[1]; thieves[i].tfacing = s[2];
+            thieves[i].walkPhase = s[3]; thieves[i].caught = Boolean(s[4]); thieves[i].alert = Boolean(s[5]);
+          }
+          if (msg.fin && !gameFinished) showVictory();
+        } else if (msg.type === 'caught_evt') {
+          sfxCatch();
+          showToast(msg.who + ' 抓获了「' + msg.name + '」！还剩 ' + msg.left + ' 人');
+        } else if (msg.type === 'ping') {
+          pingMarker.active = true;
+          pingMarker.x = msg.x; pingMarker.z = msg.z; pingMarker.timer = 4.5;
+          sfxPing();
+          showToast(msg.who + ' 发出集合信号！请看雷达青色圆圈');
+        } else if (msg.type === 'restart' && net.role === 'guest') {
+          startNewGame(true);
+        } else if (msg.type === 'req_restart' && net.role === 'host') {
+          startNewGame(false);
+        }
+      };
+    }
+
+    // Modal Tab & Button Bindings
+    const tabHost = document.getElementById('tab-host');
+    const tabGuest = document.getElementById('tab-guest');
+    const paneHost = document.getElementById('pane-host');
+    const paneGuest = document.getElementById('pane-guest');
+
+    tabHost.addEventListener('click', () => {
+      tabHost.classList.add('active'); tabGuest.classList.remove('active');
+      paneHost.style.display = 'block'; paneGuest.style.display = 'none';
+    });
+    tabGuest.addEventListener('click', () => {
+      tabGuest.classList.add('active'); tabHost.classList.remove('active');
+      paneGuest.style.display = 'block'; paneHost.style.display = 'none';
+    });
+
+    document.getElementById('btn-open-coop').addEventListener('click', () => coopModal.classList.add('show'));
+    document.getElementById('btn-close-coop').addEventListener('click', () => coopModal.classList.remove('show'));
+
+    document.getElementById('btn-create-offer').addEventListener('click', async () => {
+      try {
+        closePeer();
+        netLog.textContent = '正在探测公网地址并生成邀请码（约 1~3 秒）...';
+        const pc = new RTCPeerConnection(RTC_CFG);
+        net.pc = pc;
+        const dc = pc.createDataChannel('police-coop', { ordered: false, maxRetransmits: 0 });
+        bindDataChannel(dc, 'host');
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        await waitIceComplete(pc);
+        document.getElementById('host-offer-out').value = encodeDesc(pc.localDescription);
+        netLog.textContent = '邀请码已生成！' + summarizeIce(pc.localDescription.sdp);
+      } catch (err) {
+        netLog.textContent = '创建失败：' + err.message;
+      }
+    });
+
+    document.getElementById('btn-accept-answer').addEventListener('click', async () => {
+      try {
+        if (!net.pc) { netLog.textContent = '请先点击第 1 步「创建房间」'; return; }
+        const ans = decodeDesc(document.getElementById('host-answer-in').value);
+        await net.pc.setRemoteDescription(new RTCSessionDescription(ans));
+        netLog.textContent = '正在建立点对点直连，请稍候...';
+      } catch (err) {
+        netLog.textContent = '确认码无效或连接失败，请确认完整粘贴了队友的确认码。';
+      }
+    });
+
+    document.getElementById('btn-create-answer').addEventListener('click', async () => {
+      try {
+        closePeer();
+        netLog.textContent = '正在探测公网地址并生成确认码（约 1~3 秒）...';
+        const offer = decodeDesc(document.getElementById('guest-offer-in').value);
+        const pc = new RTCPeerConnection(RTC_CFG);
+        net.pc = pc;
+        pc.ondatachannel = (ev) => bindDataChannel(ev.channel, 'guest');
+        await pc.setRemoteDescription(new RTCSessionDescription(offer));
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        await waitIceComplete(pc);
+        document.getElementById('guest-answer-out').value = encodeDesc(pc.localDescription);
+        netLog.textContent = '确认码已生成！' + summarizeIce(pc.localDescription.sdp);
+      } catch (err) {
+        netLog.textContent = '邀请码无效，请确认完整粘贴了房主发来的代码。';
+      }
+    });
+
+    function copyText(elId, label) {
+      const el = document.getElementById(elId);
+      if (!el || !el.value) { netLog.textContent = '还没有生成' + label; return; }
+      el.select();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(el.value).then(() => {
+          netLog.textContent = '已复制' + label + '！可以直接粘贴发给好友。';
+        }).catch(() => { document.execCommand('copy'); netLog.textContent = '已复制' + label + '！'; });
+      } else {
+        document.execCommand('copy');
+        netLog.textContent = '已复制' + label + '！';
+      }
+    }
+    document.getElementById('btn-copy-offer').addEventListener('click', () => copyText('host-offer-out', '邀请码'));
+    document.getElementById('btn-copy-answer').addEventListener('click', () => copyText('guest-answer-out', '确认码'));
+
+    // --- UI & Input ---
+    function toggleView() {
+      cam.firstPerson = !cam.firstPerson;
+      btnView.textContent = cam.firstPerson ? '第一人称' : '第三人称';
+      btnView.classList.toggle('active', cam.firstPerson);
+      cam.pitch = cam.firstPerson ? -0.05 : 0.30;
+    }
+    function toggleTime() {
+      themeIdx = (themeIdx + 1) % THEMES.length;
+      btnTime.textContent = THEMES[themeIdx].name;
+    }
+    btnView.addEventListener('click', toggleView);
+    btnTime.addEventListener('click', toggleTime);
+    document.getElementById('btn-ping').addEventListener('click', triggerPing);
+    document.getElementById('btn-restart').addEventListener('click', () => startNewGame(false));
+    document.getElementById('btn-play-again').addEventListener('click', () => startNewGame(false));
+
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement && document.activeElement.tagName === 'TEXTAREA') return;
+      keys[e.code] = true;
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+      if (e.code === 'KeyV') toggleView();
+      if (e.code === 'KeyT') toggleTime();
+      if (e.code === 'KeyE') triggerDash();
+      if (e.code === 'KeyQ') triggerPing();
+      if (e.code === 'KeyR') startNewGame(false);
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+    window.addEventListener('blur', () => { Object.keys(keys).forEach((k) => { keys[k] = false; }); });
+
+    let dragging = false, lastX = 0, lastY = 0;
+    canvas.addEventListener('pointerdown', (e) => {
+      ensureAudio();
+      dragging = true; lastX = e.clientX; lastY = e.clientY;
+      if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      cam.yaw -= dx * 0.006;
+      cam.pitch = cam.firstPerson
+        ? Math.max(-0.55, Math.min(0.65, cam.pitch + dy * 0.005))
+        : Math.max(0.08, Math.min(1.15, cam.pitch + dy * 0.005));
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      dragging = false;
+      if (canvas.releasePointerCapture && canvas.hasPointerCapture && canvas.hasPointerCapture(e.pointerId)) {
+        canvas.releasePointerCapture(e.pointerId);
+      }
+    });
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (!cam.firstPerson) cam.dist = Math.max(4.5, Math.min(22, cam.dist + e.deltaY * 0.01));
+    }, { passive: false });
+
+    const touch = { x: 0, z: 0, jump: false, sprint: false };
+    function bindBtn(id, down, up) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); e.stopPropagation(); ensureAudio();
+        el.classList.add('active'); down();
+      });
+      const rel = (e) => { e.preventDefault(); el.classList.remove('active'); up(); };
+      el.addEventListener('pointerup', rel);
+      el.addEventListener('pointerleave', rel);
+      el.addEventListener('pointercancel', rel);
+    }
+    bindBtn('btn-up', () => (touch.z = 1), () => (touch.z = 0));
+    bindBtn('btn-down', () => (touch.z = -1), () => (touch.z = 0));
+    bindBtn('btn-left', () => (touch.x = -1), () => (touch.x = 0));
+    bindBtn('btn-right', () => (touch.x = 1), () => (touch.x = 0));
+    bindBtn('btn-jump', () => (touch.jump = true), () => (touch.jump = false));
+    bindBtn('btn-sprint', () => (touch.sprint = true), () => (touch.sprint = false));
+    bindBtn('btn-dash', () => triggerDash(), () => {});
+
+    // --- Character Meshes (1P Police, 2P Police, Thief) ---
+    function pushCharacter(faces, pos, ry, legSwing, armSwing, style, time, flashing) {
+      function pushLimb(sx, sy, sz, pivotLocal, limbOffset, rotX, color) {
+        const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+        const ox = limbOffset[0], oy = limbOffset[1], oz = limbOffset[2];
+        const pts = [
+          [ox - hx, oy - hy, oz + hz], [ox + hx, oy - hy, oz + hz],
+          [ox + hx, oy + hy, oz + hz], [ox - hx, oy + hy, oz + hz],
+          [ox - hx, oy - hy, oz - hz], [ox + hx, oy - hy, oz - hz],
+          [ox + hx, oy + hy, oz - hz], [ox - hx, oy + hy, oz - hz],
+        ].map((pt) => transformPoint(transformPoint(pt, pivotLocal, 0, rotX), pos, ry, 0));
+        const idxs = [[0, 1, 2, 3], [5, 4, 7, 6], [4, 0, 3, 7], [1, 5, 6, 2], [3, 2, 6, 7], [4, 5, 1, 0]];
+        for (let i = 0; i < idxs.length; i++) {
+          const f = idxs[i];
+          faces.push({
+            verts: [pts[f[0]], pts[f[1]], pts[f[2]], pts[f[3]]],
+            color: color, cull: true, outline: true, emissive: false,
+          });
+        }
+      }
+
+      if (style === 'police1' || style === 'police2') {
+        const isP2 = style === 'police2';
+        const navy = isP2 ? [24, 68, 88] : [26, 46, 92];
+        const shoulder = isP2 ? [52, 211, 153] : [96, 165, 250];
+        const skin = [255, 214, 182];
+        pushLimb(0.22, 0.72, 0.24, [-0.16, 0.74, 0], [0, -0.36, 0], legSwing, [22, 34, 64]);
+        pushLimb(0.22, 0.72, 0.24, [0.16, 0.74, 0], [0, -0.36, 0], -legSwing, [22, 34, 64]);
+        pushBox(faces, 0.64, 0.74, 0.36, [0, 1.1, 0], pos, ry, 0, navy, { outline: true });
+        pushBox(faces, 0.14, 0.14, 0.05, [0.16, 1.24, 0.19], pos, ry, 0, C_GOLD_TRIM, { emissive: true });
+        pushBox(faces, 0.68, 0.1, 0.38, [0, 1.44, 0], pos, ry, 0, shoulder, {});
+        pushLimb(0.18, 0.62, 0.18, [-0.42, 1.4, 0], [0, -0.28, 0], armSwing, navy);
+        pushLimb(0.18, 0.62, 0.18, [0.42, 1.4, 0], [0, -0.28, 0], -armSwing, navy);
+        pushBox(faces, 0.46, 0.46, 0.46, [0, 1.72, 0], pos, ry, 0, skin, { outline: true });
+        pushBox(faces, 0.54, 0.18, 0.54, [0, 2.02, 0], pos, ry, 0, navy, { outline: true });
+        pushBox(faces, 0.48, 0.06, 0.22, [0, 1.93, 0.28], pos, ry, 0, [15, 23, 42], {});
+        pushBox(faces, 0.14, 0.12, 0.06, [0, 2.04, 0.28], pos, ry, 0, C_GOLD_TRIM, { emissive: true });
+        if (flashing) {
+          const flashCol = (Math.floor(time * 10) % 2 === 0) ? [239, 68, 68] : [59, 130, 246];
+          pushBox(faces, 0.18, 0.14, 0.18, [0, 2.18, 0], pos, ry, 0, flashCol, { emissive: true });
+        }
+        pushBox(faces, 0.06, 0.08, 0.04, [-0.1, 1.74, 0.23], pos, ry, 0, [17, 24, 39], {});
+        pushBox(faces, 0.06, 0.08, 0.04, [0.1, 1.74, 0.23], pos, ry, 0, [17, 24, 39], {});
+      } else {
+        const dark = [30, 34, 42], stripe = [232, 236, 242], skin = [252, 212, 180];
+        pushLimb(0.22, 0.72, 0.24, [-0.16, 0.74, 0], [0, -0.36, 0], legSwing, dark);
+        pushLimb(0.22, 0.72, 0.24, [0.16, 0.74, 0], [0, -0.36, 0], -legSwing, dark);
+        pushBox(faces, 0.62, 0.72, 0.36, [0, 1.1, 0], pos, ry, 0, dark, { outline: true });
+        pushBox(faces, 0.64, 0.14, 0.38, [0, 1.24, 0], pos, ry, 0, stripe, {});
+        pushBox(faces, 0.64, 0.14, 0.38, [0, 0.96, 0], pos, ry, 0, stripe, {});
+        pushBox(faces, 0.52, 0.56, 0.38, [0, 1.15, -0.35], pos, ry, 0, [196, 154, 102], { outline: true });
+        pushLimb(0.18, 0.62, 0.18, [-0.41, 1.4, 0], [0, -0.28, 0], armSwing, dark);
+        pushLimb(0.18, 0.62, 0.18, [0.41, 1.4, 0], [0, -0.28, 0], -armSwing, dark);
+        pushBox(faces, 0.46, 0.46, 0.46, [0, 1.72, 0], pos, ry, 0, skin, { outline: true });
+        pushBox(faces, 0.48, 0.15, 0.12, [0, 1.75, 0.2], pos, ry, 0, [17, 24, 39], {});
+        pushBox(faces, 0.5, 0.22, 0.5, [0, 1.96, 0], pos, ry, 0, [24, 24, 28], { outline: true });
+      }
+    }
+
+    function buildDynamicFaces(time) {
+      const faces = [];
+
+      // Waving Flag
+      const segs = 4, fw = 3.2, fh = 2.0, fx0 = 0.14, fy0 = 15.1, fz0 = FLAG_Z;
+      for (let i = 0; i < segs; i++) {
+        const x1 = fx0 + (i / segs) * fw, x2 = fx0 + ((i + 1) / segs) * fw;
+        const w1 = Math.sin(time * 4.0 - i * 0.8) * 0.18 * (i / segs);
+        const w2 = Math.sin(time * 4.0 - (i + 1) * 0.8) * 0.18 * ((i + 1) / segs);
+        faces.push({
+          verts: [[x1, fy0, fz0 + w1], [x2, fy0, fz0 + w2], [x2, fy0 + fh, fz0 + w2], [x1, fy0 + fh, fz0 + w1]],
+          color: [222, 41, 16], cull: false, outline: false, emissive: true,
+        });
+      }
+      faces.push({
+        verts: [
+          [fx0 + 0.25, fy0 + 1.25, fz0 + 0.04], [fx0 + 0.75, fy0 + 1.25, fz0 + 0.04],
+          [fx0 + 0.75, fy0 + 1.75, fz0 + 0.04], [fx0 + 0.25, fy0 + 1.75, fz0 + 0.04],
+        ],
+        color: [255, 222, 0], cull: false, outline: false, emissive: true,
+      });
+
+      // Thieves
+      for (let i = 0; i < thieves.length; i++) {
+        const th = thieves[i];
+        if (th.caught) continue;
+        const amp = th.alert ? 0.85 : 0.45;
+        const leg = Math.sin(th.walkPhase) * amp;
+        const bob = Math.abs(Math.sin(th.walkPhase)) * (th.alert ? 0.1 : 0.04);
+        pushCharacter(faces, [th.x, bob, th.z], th.facing, leg, -leg * 0.85, 'thief', time, false);
+        const markerY = 2.75 + Math.sin(time * 5 + i) * 0.16;
+        const mCol = th.alert ? [239, 68, 68] : [251, 146, 60];
+        pushBox(faces, 0.34, 0.34, 0.34, [0, markerY, 0], [th.x, 0, th.z], time * 2.5, 0, mCol, { emissive: true });
+      }
+
+      // Remote Partner Police
+      if (partner.active) {
+        const pStyle = net.role === 'host' ? 'police2' : 'police1';
+        const amp = (partner.sprinting || partner.dashTimer > 0) ? 0.85 : 0.5;
+        const leg = partner.moving ? Math.sin(partner.walkPhase) * amp : 0;
+        const bob = partner.moving ? Math.abs(Math.sin(partner.walkPhase)) * 0.07 : Math.sin(time * 2.5) * 0.02;
+        pushCharacter(faces, [partner.x, partner.y + bob, partner.z], partner.facing, leg, -leg * 0.85, pStyle, time, partner.sprinting || partner.dashTimer > 0);
+        // Floating partner beacon
+        const bCol = pStyle === 'police2' ? [52, 211, 153] : [56, 189, 248];
+        pushBox(faces, 0.3, 0.3, 0.3, [0, 2.75 + Math.sin(time * 4) * 0.1, 0], [partner.x, partner.y, partner.z], time * 2, 0, bCol, { emissive: true });
+      }
+
+      // Local Police Player
+      if (!cam.firstPerson) {
+        const myStyle = net.role === 'guest' ? 'police2' : 'police1';
+        let legSwing = 0, armSwing = 0, bob = 0;
+        if (!player.onGround) { legSwing = 0.35; armSwing = -0.6; }
+        else if (player.moving) {
+          const amp = (player.sprinting || player.dashTimer > 0) ? 0.85 : 0.52;
+          legSwing = Math.sin(player.walkPhase) * amp;
+          armSwing = -legSwing * 0.85;
+          bob = Math.abs(Math.sin(player.walkPhase)) * (player.sprinting ? 0.09 : 0.05);
+        } else bob = Math.sin(time * 2.5) * 0.02;
+        pushCharacter(faces, [player.x, player.y + bob, player.z], player.facing, legSwing, armSwing, myStyle, time, player.sprinting || player.dashTimer > 0);
+      }
+
+      return faces;
+    }
+
+    // --- Mini Radar ---
+    function drawRadar(time) {
+      const rw = radarCanvas.width, rh = radarCanvas.height;
+      rctx.clearRect(0, 0, rw, rh);
+      rctx.fillStyle = '#0f172a';
+      rctx.fillRect(0, 0, rw, rh);
+      function mx(x) { return 4 + ((x + 48) / 96) * (rw - 8); }
+      function mz(z) { return 4 + ((z + 56) / 120) * (rh - 8); }
+
+      rctx.fillStyle = 'rgba(100,116,139,0.45)';
+      rctx.fillRect(4, mz(-36), rw - 8, mz(-28) - mz(-36));
+      rctx.fillStyle = 'rgba(220, 38, 38, 0.65)';
+      rctx.fillRect(mx(-20), mz(-54), mx(20) - mx(-20), mz(-44) - mz(-54));
+      rctx.fillStyle = 'rgba(203, 213, 225, 0.35)';
+      rctx.fillRect(mx(-46), mz(-18), mx(-35) - mx(-46), mz(34) - mz(-18));
+      rctx.fillRect(mx(35), mz(-18), mx(46) - mx(35), mz(34) - mz(-18));
+      rctx.fillRect(mx(-7), mz(-1), mx(7) - mx(-7), mz(13) - mz(-1));
+      rctx.fillRect(mx(-11), mz(24), mx(11) - mx(-11), mz(44) - mz(24));
+
+      // Ping ring
+      if (pingMarker.active) {
+        const px = mx(pingMarker.x), pz = mz(pingMarker.z);
+        const rad = 5 + ((time * 18) % 14);
+        rctx.beginPath();
+        rctx.arc(px, pz, rad, 0, Math.PI * 2);
+        rctx.strokeStyle = 'rgba(52, 211, 153, 0.85)';
+        rctx.lineWidth = 2;
+        rctx.stroke();
+      }
+
+      // Thieves
+      const pulse = 3.6 + Math.sin(time * 7) * 1.1;
+      for (let i = 0; i < thieves.length; i++) {
+        const th = thieves[i];
+        if (th.caught) continue;
+        const tx = mx(th.x), tz = mz(th.z);
+        rctx.beginPath(); rctx.arc(tx, tz, pulse, 0, Math.PI * 2);
+        rctx.fillStyle = 'rgba(239, 68, 68, 0.35)'; rctx.fill();
+        rctx.beginPath(); rctx.arc(tx, tz, 2.8, 0, Math.PI * 2);
+        rctx.fillStyle = '#ef4444'; rctx.fill();
+      }
+
+      // Partner Police
+      if (partner.active) {
+        const rx = mx(partner.x), rz = mz(partner.z);
+        rctx.beginPath(); rctx.arc(rx, rz, 4.0, 0, Math.PI * 2);
+        rctx.fillStyle = net.role === 'host' ? '#34d399' : '#38bdf8';
+        rctx.fill();
+        rctx.strokeStyle = '#fff'; rctx.lineWidth = 1.2; rctx.stroke();
+      }
+
+      // Local Police
+      const px = mx(player.x), pz = mz(player.z);
+      const lookAngle = -cam.yaw - Math.PI / 2;
+      rctx.beginPath(); rctx.moveTo(px, pz);
+      rctx.arc(px, pz, 16, lookAngle - 0.45, lookAngle + 0.45);
+      rctx.closePath();
+      rctx.fillStyle = net.role === 'guest' ? 'rgba(52, 211, 153, 0.28)' : 'rgba(56, 189, 248, 0.28)';
+      rctx.fill();
+
+      rctx.beginPath(); rctx.arc(px, pz, 3.8, 0, Math.PI * 2);
+      rctx.fillStyle = net.role === 'guest' ? '#34d399' : '#38bdf8';
+      rctx.fill();
+      rctx.strokeStyle = '#ffffff'; rctx.lineWidth = 1.2; rctx.stroke();
+
+      rctx.fillStyle = 'rgba(255,255,255,0.6)';
+      rctx.font = 'bold 10px sans-serif';
+      rctx.fillText('北', rw / 2 - 5, 13);
+    }
+
+    const NEAR = 0.3;
+    function clipNear(camPts) {
+      const out = [], n = camPts.length;
+      for (let i = 0; i < n; i++) {
+        const a = camPts[i], b = camPts[(i + 1) % n];
+        const aIn = a[2] >= NEAR, bIn = b[2] >= NEAR;
+        if (aIn && bIn) out.push(b);
+        else if (aIn && !bIn) {
+          const t = (NEAR - a[2]) / (b[2] - a[2]);
+          out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR]);
+        } else if (!aIn && bIn) {
+          const t = (NEAR - a[2]) / (b[2] - a[2]);
+          out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR]);
+          out.push(b);
+        }
+      }
+      return out;
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+      return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    }
+
+    function getZoneMini(x, z) {
+      if (z < -36) return '金水桥前';
+      if (z < -26) return '长安街';
+      if (z < -8) return '国旗杆广场';
+      if (z < 18) return x < -20 ? '大会堂前' : x > 20 ? '国博前' : '纪念碑旁';
+      if (z < 46) return '纪念堂附近';
+      return '正阳门北';
+    }
+
+    // --- Main Loop ---
+    let lastTime = performance.now();
+    startNewGame(false);
+
+    function frame(now) {
+      requestAnimationFrame(frame);
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      const time = now / 1000;
+      const theme = THEMES[themeIdx];
+
+      if (pingMarker.active) {
+        pingMarker.timer -= dt;
+        if (pingMarker.timer <= 0) pingMarker.active = false;
+      }
+
+      // 1. Local Police Movement
+      if (player.dashTimer > 0) player.dashTimer = Math.max(0, player.dashTimer - dt);
+      else player.dashEnergy = Math.min(100, player.dashEnergy + dt * 22);
+      dashBarEl.style.width = player.dashEnergy.toFixed(0) + '%';
+
+      let fwd = 0, right = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) fwd += 1;
+      if (keys['KeyS'] || keys['ArrowDown']) fwd -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) right += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) right -= 1;
+      fwd += touch.z; right += touch.x;
+
+      player.sprinting = Boolean(keys['ShiftLeft'] || keys['ShiftRight'] || touch.sprint);
+      const wantsJump = Boolean(keys['Space'] || touch.jump);
+
+      const len = Math.hypot(fwd, right);
+      player.moving = len > 0.01;
+      if (player.moving) {
+        const nf = fwd / len, nr = right / len;
+        const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
+        const rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
+        const dx = fx * nf + rx * nr, dz = fz * nf + rz * nr;
+        const baseSpeed = player.sprinting ? 14.5 : 8.5;
+        const speed = player.dashTimer > 0 ? 22.0 : baseSpeed;
+        player.x += dx * speed * dt;
+        player.z += dz * speed * dt;
+        player.facing = lerpAngle(player.facing, Math.atan2(dx, dz), Math.min(1, dt * 13));
+        player.walkPhase += dt * (player.dashTimer > 0 ? 20 : player.sprinting ? 15 : 10);
+      }
+
+      if (wantsJump && player.onGround) { player.velY = 8.0; player.onGround = false; }
+      player.velY -= 20 * dt;
+      player.y += player.velY * dt;
+      if (player.y <= 0) { player.y = 0; player.velY = 0; player.onGround = true; }
+      resolveCollisions(player);
+
+      // Smoothly interpolate remote partner
+      if (partner.active) {
+        const kt = Math.min(1, dt * 14);
+        partner.x = lerp(partner.x, partner.tx, kt);
+        partner.y = lerp(partner.y, partner.ty, kt);
+        partner.z = lerp(partner.z, partner.tz, kt);
+        partner.facing = lerpAngle(partner.facing, partner.tfacing, kt);
+      }
+
+      // 2. Authoritative Simulation (Solo or Host) vs Interpolated (Guest)
+      if (net.role !== 'guest') {
+        if (!gameFinished) {
+          gameElapsed += dt;
+          timerEl.textContent = formatTime(gameElapsed);
+        }
+
+        for (let i = 0; i < thieves.length; i++) {
+          const th = thieves[i];
+          if (th.caught) continue;
+
+          // Check distance to both 1P (player) and 2P (partner if connected)
+          const d1 = Math.hypot(th.x - player.x, th.z - player.z);
+          const d2 = partner.active ? Math.hypot(th.x - partner.x, th.z - partner.z) : Infinity;
+          const minD = Math.min(d1, d2);
+
+          if (minD < 2.25 && !gameFinished) {
+            th.caught = true;
+            caughtCount += 1;
+            const byP2 = d2 < d1;
+            if (byP2) p2Caught += 1; else p1Caught += 1;
+            const who = net.connected ? (byP2 ? '2号警察(队友)' : '1号警察(房主)') : '你';
+            caughtEl.textContent = '已抓获：' + caughtCount + ' / ' + thieves.length;
+            if (caughtCount >= thieves.length) {
+              showVictory();
+            } else {
+              sfxCatch();
+              const left = thieves.length - caughtCount;
+              showToast(who + ' 抓获了「' + th.name + '」！还剩 ' + left + ' 人');
+              if (net.connected) sendNet({ type: 'caught_evt', who: who, name: th.name, left: left });
+            }
+            continue;
+          }
+
+          // Flee from whichever officer is closer!
+          const threatX = (d2 < d1) ? partner.x : player.x;
+          const threatZ = (d2 < d1) ? partner.z : player.z;
+          let dirX = 0, dirZ = 0, speed = 4.6;
+          if (minD < 18) {
+            th.alert = true;
+            speed = 10.6;
+            const awayX = (th.x - threatX) / (minD || 1);
+            const awayZ = (th.z - threatZ) / (minD || 1);
+            const centerPullX = Math.abs(th.x) > 25 ? -Math.sign(th.x) * 0.65 : 0;
+            const centerPullZ = (th.z < -34 || th.z > 44) ? -Math.sign(th.z) * 0.65 : 0;
+            dirX = awayX + centerPullX - awayZ * th.jitter * 0.45;
+            dirZ = awayZ + centerPullZ + awayX * th.jitter * 0.45;
+          } else {
+            th.alert = false;
+            const wx = th.wpX - th.x, wz = th.wpZ - th.z;
+            const wd = Math.hypot(wx, wz);
+            if (wd < 2.5) {
+              const wp = randomWaypoint();
+              th.wpX = wp[0]; th.wpZ = wp[1];
+            } else { dirX = wx / wd; dirZ = wz / wd; }
+          }
+
+          const dl = Math.hypot(dirX, dirZ) || 1;
+          dirX /= dl; dirZ /= dl;
+          const prevX = th.x, prevZ = th.z;
+          th.x += dirX * speed * dt;
+          th.z += dirZ * speed * dt;
+          resolveCollisions(th);
+
+          if (Math.hypot(th.x - prevX, th.z - prevZ) < speed * dt * 0.25) {
+            th.jitter = -th.jitter || 0.7;
+            const wp = randomWaypoint();
+            th.wpX = wp[0]; th.wpZ = wp[1];
+          }
+          th.facing = lerpAngle(th.facing, Math.atan2(dirX, dirZ), Math.min(1, dt * 10));
+          th.walkPhase += dt * (th.alert ? 14 : 7.5);
+        }
+      } else {
+        // Guest interpolates thieves smoothly
+        const kt = Math.min(1, dt * 14);
+        for (let i = 0; i < thieves.length; i++) {
+          const th = thieves[i];
+          th.x = lerp(th.x, th.tx, kt);
+          th.z = lerp(th.z, th.tz, kt);
+          th.facing = lerpAngle(th.facing, th.tfacing, kt);
+        }
+      }
+
+      // 3. Network Sync (~20 Hz)
+      if (net.connected && now - net.lastSend >= 50) {
+        net.lastSend = now;
+        if (net.role === 'host') {
+          sendNet({
+            type: 'world',
+            t: gameElapsed,
+            cc: caughtCount, p1: p1Caught, p2: p2Caught, fin: gameFinished,
+            h: {
+              x: +player.x.toFixed(2), y: +player.y.toFixed(2), z: +player.z.toFixed(2),
+              f: +player.facing.toFixed(2), wp: +player.walkPhase.toFixed(2),
+              m: player.moving, sp: player.sprinting, dt: +player.dashTimer.toFixed(2),
+            },
+            th: thieves.map((th) => [
+              +th.x.toFixed(2), +th.z.toFixed(2), +th.facing.toFixed(2),
+              +th.walkPhase.toFixed(2), th.caught ? 1 : 0, th.alert ? 1 : 0,
+            ]),
+          });
+        } else if (net.role === 'guest') {
+          sendNet({
+            type: 'p_state',
+            x: +player.x.toFixed(2), y: +player.y.toFixed(2), z: +player.z.toFixed(2),
+            f: +player.facing.toFixed(2), wp: +player.walkPhase.toFixed(2),
+            m: player.moving, sp: player.sprinting, dt: +player.dashTimer.toFixed(2),
+          });
+        }
+      }
+
+      // 4. Camera
+      let target;
+      if (cam.firstPerson) {
+        cam.pos[0] = player.x; cam.pos[1] = player.y + 1.85; cam.pos[2] = player.z;
+        target = [
+          cam.pos[0] - Math.sin(cam.yaw) * Math.cos(cam.pitch),
+          cam.pos[1] - Math.sin(cam.pitch),
+          cam.pos[2] - Math.cos(cam.yaw) * Math.cos(cam.pitch),
+        ];
+      } else {
+        target = [player.x, player.y + 1.7, player.z];
+        const hDist = Math.cos(cam.pitch) * cam.dist;
+        const vDist = Math.sin(cam.pitch) * cam.dist;
+        const desired = [
+          target[0] + Math.sin(cam.yaw) * hDist,
+          target[1] + vDist,
+          target[2] + Math.cos(cam.yaw) * hDist,
+        ];
+        const tCam = Math.min(1, dt * 10);
+        cam.pos[0] = lerp(cam.pos[0], desired[0], tCam);
+        cam.pos[1] = lerp(cam.pos[1], desired[1], tCam);
+        cam.pos[2] = lerp(cam.pos[2], desired[2], tCam);
+      }
+
+      const camFwd = vNorm(vSub(target, cam.pos));
+      const camRight = vNorm(vCross(camFwd, [0, 1, 0]));
+      const camUp = vCross(camRight, camFwd);
+      const focal = (height * 0.5) / Math.tan((58 * Math.PI / 180) * 0.5);
+
+      function toCam(p) {
+        const d = vSub(p, cam.pos);
+        return [vDot(d, camRight), vDot(d, camUp), vDot(d, camFwd)];
+      }
+      function project(cp) {
+        return [width * 0.5 + (cp[0] / cp[2]) * focal, height * 0.5 - (cp[1] / cp[2]) * focal];
+      }
+
+      // 5. Render Sky & Ground
+      const sky = ctx.createLinearGradient(0, 0, 0, height);
+      sky.addColorStop(0, theme.skyTop);
+      sky.addColorStop(0.55, theme.skyMid);
+      sky.addColorStop(1, theme.skyBot);
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, width, height);
+
+      const groundShade = theme.ambient + theme.diffuse * 0.85;
+      for (let i = 0; i < groundTiles.length; i++) {
+        const tile = groundTiles[i];
+        const clipped = clipNear(tile.verts.map(toCam));
+        if (clipped.length < 3) continue;
+        ctx.beginPath();
+        for (let j = 0; j < clipped.length; j++) {
+          const sp = project(clipped[j]);
+          if (j === 0) ctx.moveTo(sp[0], sp[1]); else ctx.lineTo(sp[0], sp[1]);
+        }
+        ctx.closePath();
+        ctx.fillStyle = shadeColor(tile.color, groundShade, theme, false);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.06)';
+        ctx.lineWidth = 0.6;
+        ctx.stroke();
+      }
+
+      function drawShadow(wx, wz, r) {
+        const pts = [];
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          pts.push(toCam([wx + Math.cos(a) * r, 0.03, wz + Math.sin(a) * r]));
+        }
+        const clipped = clipNear(pts);
+        if (clipped.length < 3) return;
+        ctx.beginPath();
+        for (let j = 0; j < clipped.length; j++) {
+          const sp = project(clipped[j]);
+          if (j === 0) ctx.moveTo(sp[0], sp[1]); else ctx.lineTo(sp[0], sp[1]);
+        }
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(15,23,42,0.28)';
+        ctx.fill();
+      }
+      if (!cam.firstPerson) drawShadow(player.x, player.z, Math.max(0.28, 0.55 - player.y * 0.08));
+      if (partner.active) drawShadow(partner.x, partner.z, Math.max(0.28, 0.55 - partner.y * 0.08));
+      for (let i = 0; i < thieves.length; i++) if (!thieves[i].caught) drawShadow(thieves[i].x, thieves[i].z, 0.52);
+
+      // 6. Render 3D Faces
+      const dynFaces = buildDynamicFaces(time);
+      const drawList = [];
+      function processFaces(arr) {
+        for (let i = 0; i < arr.length; i++) {
+          const f = arr[i];
+          const v0 = f.verts[0], v1 = f.verts[1], v2 = f.verts[2];
+          const normal = vNorm(vCross(vSub(v1, v0), vSub(v2, v0)));
+          if (f.cull && vDot(normal, vSub(cam.pos, v0)) <= 0) continue;
+          const clipped = clipNear(f.verts.map(toCam));
+          if (clipped.length < 3) continue;
+          let avgZ = 0;
+          for (let j = 0; j < clipped.length; j++) avgZ += clipped[j][2];
+          avgZ /= clipped.length;
+          const light = theme.ambient + theme.diffuse * Math.max(0, vDot(normal, theme.sun));
+          drawList.push({
+            pts: clipped.map(project), z: avgZ,
+            fill: shadeColor(f.color, light, theme, f.emissive), outline: f.outline,
+          });
+        }
+      }
+      processFaces(staticFaces);
+      processFaces(dynFaces);
+      drawList.sort((a, b) => b.z - a.z);
+
+      for (let i = 0; i < drawList.length; i++) {
+        const poly = drawList[i];
+        ctx.beginPath();
+        for (let j = 0; j < poly.pts.length; j++) {
+          const p = poly.pts[j];
+          if (j === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
+        }
+        ctx.closePath();
+        ctx.fillStyle = poly.fill;
+        ctx.fill();
+        if (poly.outline) {
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.14)';
+          ctx.lineWidth = 0.7;
+          ctx.stroke();
+        }
+      }
+
+      drawRadar(time);
+      locMiniEl.textContent = getZoneMini(player.x, player.z);
+    }
+
+    requestAnimationFrame(frame);
+  })();
+  </script>
+</body>
+</html>
