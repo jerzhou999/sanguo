@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>经典五子连珠 · Color Lines</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      touch-action: manipulation;
+    }
+    .app {
+      width: 100%;
+      max-width: 440px;
+      height: 100%;
+      max-height: 780px;
+      padding: 12px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+    }
+    .header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: #f8fafc;
+    }
+    .subtitle {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .cards {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1.1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 6px 8px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 56px;
+    }
+    .card-label {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-bottom: 3px;
+    }
+    .card-value {
+      font-size: 20px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+    .score-val { color: #fde047; }
+    .best-val { color: #38bdf8; }
+    .next-balls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      margin-top: 2px;
+    }
+    .preview-ball {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+    }
+    .progress-wrap {
+      width: 100%;
+      height: 20px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f59e0b, #ef4444);
+      border-radius: 9px;
+      transition: width 0.25s ease;
+    }
+    .progress-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: #f8fafc;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.7);
+    }
+    .board-container {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    canvas {
+      display: block;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    .bomb-hint {
+      min-height: 20px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fb923c;
+      margin-top: 6px;
+      text-align: center;
+      visibility: hidden;
+    }
+    .bomb-hint.show {
+      visibility: visible;
+    }
+    .controls {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .btn {
+      border: 2px solid transparent;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffffff;
+      padding: 11px 8px;
+      cursor: pointer;
+      transition: transform 0.08s ease, filter 0.15s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .btn:active {
+      transform: scale(0.97);
+    }
+    .btn-bomb {
+      background: #dc2626;
+      border-color: #f87171;
+    }
+    .btn-bomb.empty {
+      background: #334155;
+      border-color: #475569;
+      color: #94a3b8;
+    }
+    .btn-bomb.active {
+      background: #ea580c;
+      border-color: #fde047;
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(251, 146, 60, 0.55);
+    }
+    .btn-ad {
+      background: #0284c7;
+      border-color: #38bdf8;
+    }
+    .btn-sub {
+      background: #1e293b;
+      border: 1.5px solid #475569;
+      color: #cbd5e1;
+      padding: 8px;
+      font-size: 13px;
+      border-radius: 10px;
+    }
+    /* Toast & Banner */
+    .toast {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid #475569;
+      color: #f8fafc;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      z-index: 40;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; }
+    .banner {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(234, 88, 12, 0.96);
+      border: 1.5px solid #fde047;
+      color: #fff;
+      padding: 7px 16px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      z-index: 20;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.4);
+    }
+    .banner.show { opacity: 1; }
+    /* Modals */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.84);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 20px;
+    }
+    .overlay.show { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 320px;
+      background: #1e293b;
+      border: 2px solid #475569;
+      border-radius: 16px;
+      padding: 22px 20px;
+      text-align: center;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+    .modal h2 {
+      font-size: 22px;
+      margin-bottom: 10px;
+    }
+    .modal p {
+      font-size: 14px;
+      color: #cbd5e1;
+      margin-bottom: 14px;
+      line-height: 1.5;
+    }
+    .modal .big-score {
+      font-size: 24px;
+      font-weight: 800;
+      color: #fde047;
+      margin: 6px 0;
+    }
+    .modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .ad-timer {
+      font-size: 32px;
+      font-weight: 800;
+      color: #38bdf8;
+      margin: 10px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="title">经典五子连珠</div>
+      <div class="subtitle">开局送1💣 · 满500分再送</div>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <div class="card-label">当前得分</div>
+        <div class="card-value score-val" id="scoreEl">0</div>
+      </div>
+      <div class="card">
+        <div class="card-label">下轮预告</div>
+        <div class="next-balls" id="nextBallsEl"></div>
+      </div>
+      <div class="card">
+        <div class="card-label">历史最高</div>
+        <div class="card-value best-val" id="bestEl">0</div>
+      </div>
+    </div>
+
+    <div class="progress-wrap">
+      <div class="progress-fill" id="progressFill"></div>
+      <div class="progress-text" id="progressText">💣 距下一个免费炸弹：0 / 500 分</div>
+    </div>
+
+    <div class="board-container" id="boardContainer">
+      <div class="banner" id="bannerEl"></div>
+      <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <div class="bomb-hint" id="bombHintEl">💣 炸弹已就绪：点击任意小球清除（再点按钮取消）</div>
+
+    <div class="controls">
+      <button class="btn btn-bomb" id="btnUseBomb">💣 使用炸弹 (1)</button>
+      <button class="btn btn-ad" id="btnAdBomb">🎬 看广告领炸弹</button>
+      <button class="btn btn-sub" id="btnRestart">🔄 重新开始</button>
+      <button class="btn btn-sub" id="btnSound">🔊 音效：开</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toastEl"></div>
+
+  <!-- 游戏结束弹窗 -->
+  <div class="overlay" id="gameOverOverlay">
+    <div class="modal">
+      <h2>棋盘已满</h2>
+      <div class="big-score" id="finalScoreEl">本局得分：0</div>
+      <p id="finalBestEl">历史最高：0</p>
+      <div class="modal-actions">
+        <button class="btn btn-bomb" id="btnReviveBomb" style="display:none;">💣 使用炸弹继续</button>
+        <button class="btn btn-ad" id="btnReviveAd">🎬 看广告领炸弹并继续</button>
+        <button class="btn btn-sub" id="btnOverRestart">重新开始一局</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 网页版模拟激励视频广告弹窗 -->
+  <div class="overlay" id="adOverlay">
+    <div class="modal">
+      <h2>🎬 激励视频广告（演示）</h2>
+      <p>网页版演示广告流程：倒计时结束后将自动发放 1 个 💣 炸弹！</p>
+      <div class="ad-timer" id="adTimerEl">3</div>
+      <div class="modal-actions">
+        <button class="btn btn-sub" id="btnCancelAd">提前关闭（不领奖励）</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const GRID_SIZE = 9;
+      const INITIAL_BALLS = 5;
+      const SPAWN_PER_TURN = 3;
+      const BOMB_SCORE_STEP = 500;
+      const INITIAL_BOMBS = 1;
+      const STORAGE_BEST_KEY = 'classic_color_lines_web_best_v1';
+
+      // 7 种高对比度、极易区分的球色（白底清晰分明：红、宝蓝、翠绿、金黄、亮紫、天青、炭黑）
+      const BALL_STYLES = [
+        null,
+        { main: '#dc2626', light: '#fca5a5', dark: '#991b1b', rim: '#7f1d1d' },
+        { main: '#1d4ed8', light: '#93c5fd', dark: '#1e3a8a', rim: '#172554' },
+        { main: '#16a34a', light: '#86efac', dark: '#14532d', rim: '#052e16' },
+        { main: '#f59e0b', light: '#fef08a', dark: '#b45309', rim: '#92400e' },
+        { main: '#9333ea', light: '#e9d5ff', dark: '#581c87', rim: '#3b0764' },
+        { main: '#06b6d4', light: '#cffafe', dark: '#0e7490', rim: '#155e75' },
+        { main: '#27272a', light: '#a1a1aa', dark: '#09090b', rim: '#000000' }
+      ];
+      const COLOR_COUNT = BALL_STYLES.length - 1;
+
+      // DOM 元素
+      const boardContainer = document.getElementById('boardContainer');
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const scoreEl = document.getElementById('scoreEl');
+      const bestEl = document.getElementById('bestEl');
+      const nextBallsEl = document.getElementById('nextBallsEl');
+      const progressFill = document.getElementById('progressFill');
+      const progressText = document.getElementById('progressText');
+      const bombHintEl = document.getElementById('bombHintEl');
+      const btnUseBomb = document.getElementById('btnUseBomb');
+      const btnAdBomb = document.getElementById('btnAdBomb');
+      const btnRestart = document.getElementById('btnRestart');
+      const btnSound = document.getElementById('btnSound');
+      const toastEl = document.getElementById('toastEl');
+      const bannerEl = document.getElementById('bannerEl');
+      const gameOverOverlay = document.getElementById('gameOverOverlay');
+      const finalScoreEl = document.getElementById('finalScoreEl');
+      const finalBestEl = document.getElementById('finalBestEl');
+      const btnReviveBomb = document.getElementById('btnReviveBomb');
+      const btnReviveAd = document.getElementById('btnReviveAd');
+      const btnOverRestart = document.getElementById('btnOverRestart');
+      const adOverlay = document.getElementById('adOverlay');
+      const adTimerEl = document.getElementById('adTimerEl');
+      const btnCancelAd = document.getElementById('btnCancelAd');
+
+      // 布局尺寸
+      let cellSize = 40;
+      let boardPixelSize = 360;
+      const BOARD_PAD = 4;
+
+      // 游戏状态
+      let board = [];
+      let nextColors = [];
+      let score = 0;
+      let bestScore = Number(localStorage.getItem(STORAGE_BEST_KEY)) || 0;
+      let bombs = INITIAL_BOMBS;
+      let bombMilestonesEarned = 0;
+      let bombMode = false;
+      let selectedCell = null;
+      let gameOver = false;
+      let soundEnabled = true;
+
+      // 动画状态
+      let movingAnim = null;
+      let spawnAnims = [];
+      let particles = [];
+      let floatingTexts = [];
+      let frameTime = 0;
+      let toastTimer = null;
+      let bannerTimer = null;
+      let adCountdownInterval = null;
+
+      // 音效
+      let audioCtx = null;
+      function playTone(freq, duration, type = 'sine', volume = 0.08) {
+        if (!soundEnabled) return;
+        try {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContext) return;
+          if (!audioCtx) audioCtx = new AudioContext();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (e) {}
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1400);
+      }
+
+      function showBanner(msg) {
+        bannerEl.textContent = msg;
+        bannerEl.classList.add('show');
+        clearTimeout(bannerTimer);
+        bannerTimer = setTimeout(() => bannerEl.classList.remove('show'), 2600);
+      }
+
+      function resizeCanvas() {
+        const rect = boardContainer.getBoundingClientRect();
+        const avail = Math.floor(Math.min(rect.width, rect.height));
+        cellSize = Math.max(28, Math.floor((avail - BOARD_PAD * 2) / GRID_SIZE));
+        boardPixelSize = cellSize * GRID_SIZE;
+        const totalSize = boardPixelSize + BOARD_PAD * 2;
+        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        canvas.style.width = totalSize + 'px';
+        canvas.style.height = totalSize + 'px';
+        canvas.width = Math.floor(totalSize * dpr);
+        canvas.height = Math.floor(totalSize * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function updateHUD() {
+        scoreEl.textContent = score;
+        bestEl.textContent = bestScore;
+
+        const prog = score % BOMB_SCORE_STEP;
+        progressFill.style.width = `${(prog / BOMB_SCORE_STEP) * 100}%`;
+        progressText.textContent = `💣 距下一个免费炸弹：${prog} / ${BOMB_SCORE_STEP} 分`;
+
+        nextBallsEl.innerHTML = '';
+        for (const c of nextColors) {
+          const st = BALL_STYLES[c];
+          const dot = document.createElement('div');
+          dot.className = 'preview-ball';
+          dot.style.background = `radial-gradient(circle at 32% 30%, ${st.light}, ${st.main} 55%, ${st.dark})`;
+          nextBallsEl.appendChild(dot);
+        }
+
+        btnUseBomb.classList.remove('empty', 'active');
+        if (bombMode) {
+          btnUseBomb.classList.add('active');
+          btnUseBomb.textContent = `取消炸弹 (余 ${bombs})`;
+          bombHintEl.classList.add('show');
+        } else {
+          btnUseBomb.textContent = `💣 使用炸弹 (${bombs})`;
+          if (bombs <= 0) btnUseBomb.classList.add('empty');
+          bombHintEl.classList.remove('show');
+        }
+
+        btnSound.textContent = soundEnabled ? '🔊 音效：开' : '🔇 音效：关';
+
+        if (gameOver) {
+          finalScoreEl.textContent = `本局得分：${score}`;
+          finalBestEl.textContent = `历史最高：${bestScore}`;
+          if (bombs > 0) {
+            btnReviveBomb.style.display = 'flex';
+            btnReviveBomb.textContent = `💣 使用炸弹继续 (余 ${bombs})`;
+            btnReviveAd.style.display = 'none';
+          } else {
+            btnReviveBomb.style.display = 'none';
+            btnReviveAd.style.display = 'flex';
+          }
+          gameOverOverlay.classList.add('show');
+        } else {
+          gameOverOverlay.classList.remove('show');
+        }
+      }
+
+      function randomColor() {
+        return Math.floor(Math.random() * COLOR_COUNT) + 1;
+      }
+
+      function generateNextColors() {
+        nextColors = Array.from({ length: SPAWN_PER_TURN }, () => randomColor());
+      }
+
+      function initGame() {
+        board = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(0));
+        score = 0;
+        bombs = INITIAL_BOMBS;
+        bombMilestonesEarned = 0;
+        bombMode = false;
+        selectedCell = null;
+        gameOver = false;
+        movingAnim = null;
+        spawnAnims = [];
+        particles = [];
+        floatingTexts = [];
+        generateNextColors();
+        spawnBalls(INITIAL_BALLS, false);
+        updateHUD();
+      }
+
+      function getEmptyCells() {
+        const res = [];
+        for (let r = 0; r < GRID_SIZE; r++) {
+          for (let c = 0; c < GRID_SIZE; c++) {
+            if (board[r][c] === 0) res.push({ r, c });
+          }
+        }
+        return res;
+      }
+
+      function spawnBalls(count, useNext) {
+        const empty = getEmptyCells();
+        const spawned = [];
+        for (let i = 0; i < count && empty.length > 0; i++) {
+          const idx = Math.floor(Math.random() * empty.length);
+          const cell = empty.splice(idx, 1)[0];
+          const color = (useNext && nextColors[i]) ? nextColors[i] : randomColor();
+          board[cell.r][cell.c] = color;
+          spawnAnims.push({ r: cell.r, c: cell.c, progress: 0 });
+          spawned.push(cell);
+        }
+        if (useNext) generateNextColors();
+
+        for (const cell of spawned) {
+          if (board[cell.r][cell.c] !== 0) checkAndClear(cell.r, cell.c);
+        }
+
+        if (getEmptyCells().length === 0) {
+          gameOver = true;
+          bombMode = false;
+          selectedCell = null;
+          playTone(220, 0.35, 'sawtooth', 0.08);
+        }
+        updateHUD();
+      }
+
+      // 经典五子连珠（Color Lines 98）计分算法：5个=10分，6个=12分，7个=18分，8个=28分，9个=42分
+      function calcClearScore(count) {
+        if (count < 5) return 0;
+        const extra = count - 5;
+        return 10 + 2 * extra * extra;
+      }
+
+      function addScore(points, anchorX, anchorY) {
+        if (points <= 0) return;
+        score += points;
+        if (score > bestScore) {
+          bestScore = score;
+          try { localStorage.setItem(STORAGE_BEST_KEY, String(bestScore)); } catch (e) {}
+        }
+
+        floatingTexts.push({
+          x: anchorX, y: anchorY,
+          text: `+${points}`, color: '#dc2626',
+          alpha: 1, vy: -1.1
+        });
+
+        const totalMilestones = Math.floor(score / BOMB_SCORE_STEP);
+        if (totalMilestones > bombMilestonesEarned) {
+          const gained = totalMilestones - bombMilestonesEarned;
+          bombMilestonesEarned = totalMilestones;
+          bombs += gained;
+          showBanner(`达成 ${totalMilestones * BOMB_SCORE_STEP} 分！奖励 💣 炸弹 ×${gained}`);
+          playTone(784, 0.14, 'triangle', 0.1);
+          setTimeout(() => playTone(1046, 0.22, 'triangle', 0.1), 110);
+        }
+        updateHUD();
+      }
+
+      function checkAndClear(r, c) {
+        const color = board[r][c];
+        if (!color) return false;
+
+        const dirs = [
+          { dr: 0, dc: 1 },
+          { dr: 1, dc: 0 },
+          { dr: 1, dc: 1 },
+          { dr: 1, dc: -1 }
+        ];
+        const toClear = new Map();
+
+        for (const d of dirs) {
+          const line = [{ r, c }];
+          for (const sign of [1, -1]) {
+            let step = 1;
+            while (true) {
+              const nr = r + d.dr * step * sign;
+              const nc = c + d.dc * step * sign;
+              if (nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) break;
+              if (board[nr][nc] === color) {
+                line.push({ r: nr, c: nc });
+                step++;
+              } else break;
+            }
+          }
+          if (line.length >= 5) {
+            for (const item of line) toClear.set(`${item.r},${item.c}`, item);
+          }
+        }
+
+        if (toClear.size === 0) return false;
+
+        const style = BALL_STYLES[color];
+        let sumX = 0, sumY = 0;
+        for (const item of toClear.values()) {
+          board[item.r][item.c] = 0;
+          const cx = BOARD_PAD + item.c * cellSize + cellSize / 2;
+          const cy = BOARD_PAD + item.r * cellSize + cellSize / 2;
+          sumX += cx;
+          sumY += cy;
+          spawnBurstParticles(cx, cy, style.main, 10);
+        }
+
+        const count = toClear.size;
+        playTone(587, 0.12, 'sine', 0.09);
+        setTimeout(() => playTone(880, 0.16, 'sine', 0.09), 70);
+        addScore(calcClearScore(count), sumX / count, sumY / count);
+        return true;
+      }
+
+      function findShortestPath(sr, sc, tr, tc) {
+        const queue = [{ r: sr, c: sc }];
+        const visited = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(false));
+        const parent = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(null));
+        visited[sr][sc] = true;
+        const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+        while (queue.length > 0) {
+          const curr = queue.shift();
+          if (curr.r === tr && curr.c === tc) {
+            const path = [];
+            let p = curr;
+            while (p) {
+              path.push(p);
+              p = parent[p.r][p.c];
+            }
+            return path.reverse();
+          }
+          for (const [dr, dc] of dirs) {
+            const nr = curr.r + dr, nc = curr.c + dc;
+            if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE && !visited[nr][nc] && board[nr][nc] === 0) {
+              visited[nr][nc] = true;
+              parent[nr][nc] = curr;
+              queue.push({ r: nr, c: nc });
+            }
+          }
+        }
+        return null;
+      }
+
+      function useBombAt(r, c) {
+        if (board[r][c] === 0) {
+          showToast('请点击有小球的格子');
+          return;
+        }
+        const color = board[r][c];
+        board[r][c] = 0;
+        bombs -= 1;
+        bombMode = false;
+        selectedCell = null;
+
+        const cx = BOARD_PAD + c * cellSize + cellSize / 2;
+        const cy = BOARD_PAD + r * cellSize + cellSize / 2;
+        spawnBurstParticles(cx, cy, '#ff6b35', 16);
+        spawnBurstParticles(cx, cy, BALL_STYLES[color].main, 12);
+        floatingTexts.push({ x: cx, y: cy, text: '💥 清除!', color: '#fb923c', alpha: 1, vy: -1.2 });
+        playTone(160, 0.22, 'sawtooth', 0.12);
+        updateHUD();
+      }
+
+      function spawnBurstParticles(x, y, color, count) {
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+          const speed = 1.5 + Math.random() * 3.2;
+          particles.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            color,
+            radius: 2.5 + Math.random() * 3.5,
+            alpha: 1,
+            life: 24 + Math.floor(Math.random() * 12)
+          });
+        }
+      }
+
+      // 模拟看广告领炸弹（3秒倒计时）
+      function startSimulatedAd(fromGameOver) {
+        let remain = 3;
+        adTimerEl.textContent = remain;
+        adOverlay.classList.add('show');
+
+        clearInterval(adCountdownInterval);
+        adCountdownInterval = setInterval(() => {
+          remain -= 1;
+          if (remain <= 0) {
+            clearInterval(adCountdownInterval);
+            adOverlay.classList.remove('show');
+            bombs += 1;
+            playTone(880, 0.16, 'triangle', 0.1);
+            setTimeout(() => playTone(1174, 0.2, 'triangle', 0.1), 100);
+            if (fromGameOver && gameOver) {
+              gameOver = false;
+              bombMode = true;
+              showBanner('获得 💣×1！点击任意小球清除并继续');
+            } else {
+              showBanner('看广告成功！获得 💣 炸弹 ×1');
+            }
+            updateHUD();
+          } else {
+            adTimerEl.textContent = remain;
+          }
+        }, 1000);
+      }
+
+      // 绘制
+      function roundRectPath(x, y, w, h, r) {
+        const rad = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rad, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rad);
+        ctx.arcTo(x + w, y + h, x, y + h, rad);
+        ctx.arcTo(x, y + h, x, y, rad);
+        ctx.arcTo(x, y, x + w, y, rad);
+        ctx.closePath();
+      }
+
+      function drawBall(cx, cy, radius, colorIndex, bounceOffset = 0) {
+        const style = BALL_STYLES[colorIndex];
+        if (!style || radius <= 0.5) return;
+        const y = cy + bounceOffset;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + radius * 0.86, radius * 0.72, radius * 0.24, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+        ctx.fill();
+
+        const grad = ctx.createRadialGradient(
+          cx - radius * 0.32, y - radius * 0.35, radius * 0.1,
+          cx, y, radius
+        );
+        grad.addColorStop(0, style.light);
+        grad.addColorStop(0.55, style.main);
+        grad.addColorStop(1, style.dark);
+
+        ctx.beginPath();
+        ctx.arc(cx, y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.strokeStyle = style.rim;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.ellipse(cx - radius * 0.28, y - radius * 0.32, radius * 0.26, radius * 0.15, -Math.PI / 4, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function update() {
+        frameTime += 1;
+        if (movingAnim) {
+          movingAnim.progress += 0.34;
+          if (movingAnim.progress >= 1) {
+            movingAnim.progress = 0;
+            movingAnim.stepIndex += 1;
+            if (movingAnim.stepIndex >= movingAnim.path.length - 1) {
+              const done = movingAnim.onDone;
+              movingAnim = null;
+              if (done) done();
+            }
+          }
+        }
+        for (let i = spawnAnims.length - 1; i >= 0; i--) {
+          spawnAnims[i].progress += 0.12;
+          if (spawnAnims[i].progress >= 1) spawnAnims.splice(i, 1);
+        }
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vx *= 0.94;
+          p.vy *= 0.94;
+          p.life -= 1;
+          p.alpha = Math.max(0, p.life / 30);
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.y += ft.vy;
+          ft.alpha -= 0.02;
+          if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+        }
+      }
+
+      function render() {
+        const total = boardPixelSize + BOARD_PAD * 2;
+        ctx.clearRect(0, 0, total, total);
+
+        // 棋盘底框（浅灰边框，炸弹模式橙红高亮）
+        roundRectPath(0, 0, total, total, 12);
+        ctx.fillStyle = bombMode ? '#fed7aa' : '#cbd5e1';
+        ctx.fill();
+        ctx.strokeStyle = bombMode ? '#f97316' : '#94a3b8';
+        ctx.lineWidth = bombMode ? 3 : 2;
+        ctx.stroke();
+
+        for (let r = 0; r < GRID_SIZE; r++) {
+          for (let c = 0; c < GRID_SIZE; c++) {
+            const x = BOARD_PAD + c * cellSize;
+            const y = BOARD_PAD + r * cellSize;
+            const isSelected = selectedCell && selectedCell.r === r && selectedCell.c === c;
+
+            roundRectPath(x + 1.5, y + 1.5, cellSize - 3, cellSize - 3, 5);
+            ctx.fillStyle = isSelected ? '#eff6ff' : '#ffffff';
+            ctx.fill();
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            if (isSelected) {
+              ctx.strokeStyle = '#2563eb';
+              ctx.lineWidth = 2.5;
+              ctx.stroke();
+            } else if (bombMode && board[r][c] > 0) {
+              ctx.strokeStyle = '#ea580c';
+              ctx.lineWidth = 2;
+              ctx.stroke();
+            }
+
+            const color = board[r][c];
+            if (color > 0) {
+              const cx = x + cellSize / 2;
+              const cy = y + cellSize / 2;
+              let radius = cellSize * 0.39;
+              const sa = spawnAnims.find((a) => a.r === r && a.c === c);
+              if (sa) radius *= Math.min(1, sa.progress);
+              const bounce = isSelected ? -Math.abs(Math.sin(frameTime * 0.16)) * 5 : 0;
+              drawBall(cx, cy, radius, color, bounce);
+            }
+          }
+        }
+
+        if (movingAnim) {
+          const p1 = movingAnim.path[movingAnim.stepIndex];
+          const p2 = movingAnim.path[movingAnim.stepIndex + 1];
+          if (p1 && p2) {
+            const r = p1.r + (p2.r - p1.r) * movingAnim.progress;
+            const c = p1.c + (p2.c - p1.c) * movingAnim.progress;
+            drawBall(
+              BOARD_PAD + c * cellSize + cellSize / 2,
+              BOARD_PAD + r * cellSize + cellSize / 2,
+              cellSize * 0.39,
+              movingAnim.color,
+              -3
+            );
+          }
+        }
+
+        for (const p of particles) {
+          ctx.save();
+          ctx.globalAlpha = p.alpha;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          ctx.fillStyle = p.color;
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (const ft of floatingTexts) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, ft.alpha);
+          ctx.font = 'bold 20px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 4;
+          ctx.strokeText(ft.text, ft.x, ft.y);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+          ctx.restore();
+        }
+      }
+
+      // 事件监听
+      canvas.addEventListener('pointerdown', (e) => {
+        if (movingAnim || gameOver) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const c = Math.floor((x - BOARD_PAD) / cellSize);
+        const r = Math.floor((y - BOARD_PAD) / cellSize);
+        if (r < 0 || r >= GRID_SIZE || c < 0 || c >= GRID_SIZE) return;
+
+        if (bombMode) {
+          useBombAt(r, c);
+          return;
+        }
+
+        if (board[r][c] > 0) {
+          if (selectedCell && selectedCell.r === r && selectedCell.c === c) {
+            selectedCell = null;
+          } else {
+            selectedCell = { r, c };
+            playTone(520, 0.06, 'sine', 0.06);
+          }
+          return;
+        }
+
+        if (selectedCell) {
+          const path = findShortestPath(selectedCell.r, selectedCell.c, r, c);
+          if (!path) {
+            playTone(180, 0.12, 'square', 0.05);
+            showToast('路径被挡住了');
+            return;
+          }
+          const color = board[selectedCell.r][selectedCell.c];
+          board[selectedCell.r][selectedCell.c] = 0;
+          selectedCell = null;
+
+          movingAnim = {
+            color,
+            path,
+            stepIndex: 0,
+            progress: 0,
+            onDone: () => {
+              board[r][c] = color;
+              playTone(360, 0.06, 'sine', 0.05);
+              if (!checkAndClear(r, c)) {
+                spawnBalls(SPAWN_PER_TURN, true);
+              }
+            }
+          };
+        }
+      });
+
+      btnUseBomb.addEventListener('click', () => {
+        if (movingAnim || gameOver) return;
+        if (bombMode) {
+          bombMode = false;
+          updateHUD();
+          return;
+        }
+        if (bombs > 0) {
+          bombMode = true;
+          selectedCell = null;
+          playTone(440, 0.08, 'sine', 0.06);
+          updateHUD();
+        } else {
+          showToast('暂无炸弹，满500分或看广告可获得');
+        }
+      });
+
+      btnAdBomb.addEventListener('click', () => {
+        if (movingAnim || gameOver) return;
+        bombMode = false;
+        updateHUD();
+        startSimulatedAd(false);
+      });
+
+      btnRestart.addEventListener('click', () => {
+        if (confirm('确定放弃当前棋局并重新开始吗？')) initGame();
+      });
+
+      btnSound.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        if (soundEnabled) playTone(660, 0.08, 'sine', 0.06);
+        updateHUD();
+      });
+
+      btnReviveBomb.addEventListener('click', () => {
+        if (bombs > 0) {
+          gameOver = false;
+          bombMode = true;
+          showBanner('点击任意小球炸毁，腾出空位继续！');
+          updateHUD();
+        }
+      });
+
+      btnReviveAd.addEventListener('click', () => startSimulatedAd(true));
+      btnOverRestart.addEventListener('click', () => initGame());
+      btnCancelAd.addEventListener('click', () => {
+        clearInterval(adCountdownInterval);
+        adOverlay.classList.remove('show');
+        showToast('未看完广告，未获得炸弹');
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+
+      resizeCanvas();
+      initGame();
+
+      function loop() {
+        update();
+        render();
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
