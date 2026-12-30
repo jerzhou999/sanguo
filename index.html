@@ -415,16 +415,63 @@
   .cmd-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .cmd-label { font-family: var(--font-serif); font-size: 14px; color: var(--gold-dim); margin-right: 4px; }
   .skill-btn {
+    position: relative; overflow: hidden;
     display: flex; flex-direction: column; align-items: flex-start;
-    padding: 6px 12px; min-width: 155px;
+    padding: 6px 12px; min-width: 168px;
     background: linear-gradient(180deg, #5e2219 0%, #31100b 100%);
     border-color: #d99f44;
   }
   .skill-btn:hover:not(:disabled) { background: linear-gradient(180deg, #7d2d21 0%, #44160f 100%); }
+  .skill-btn .sk-cd-bar {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
+    background: rgba(10, 6, 3, 0.62);
+    border-right: 1px solid rgba(255, 200, 90, 0.45);
+    pointer-events: none; transition: width 0.08s linear;
+  }
+  .skill-btn .sk-top, .skill-btn .sk-desc { position: relative; z-index: 1; }
   .skill-btn .sk-top { display: flex; justify-content: space-between; width: 100%; align-items: center; gap: 8px; }
   .skill-btn .sk-name { font-family: var(--font-serif); font-size: 15px; color: #ffe7a3; }
   .skill-btn .sk-cost { font-size: 11px; color: #7bc4ff; font-weight: bold; }
+  .skill-btn .sk-cost.on-cd { color: #ffb366; }
   .skill-btn .sk-desc { font-size: 10px; color: #d6bfa0; margin-top: 2px; font-weight: normal; }
+
+  .econ-sub {
+    font-size: 11px; color: var(--text-muted); text-align: center;
+    margin: -6px 0 8px; padding: 3px 6px;
+    background: rgba(0,0,0,0.28); border-radius: 4px;
+    border: 1px solid rgba(184,139,59,0.2);
+  }
+  .squad-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    background: rgba(200,155,60,0.12); border: 1px solid rgba(200,155,60,0.38);
+    border-radius: 4px; padding: 4px 7px; margin-bottom: 6px; font-size: 11.5px;
+  }
+  .squad-bar button { padding: 2px 7px; font-size: 11px; }
+  .gen-check {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 16px; height: 16px; border-radius: 3px; font-size: 11px;
+    border: 1px solid var(--gold-dim); margin-right: 4px; vertical-align: middle;
+    background: rgba(0,0,0,0.45); color: #1a0f05;
+  }
+  .gen-card.selected .gen-check { background: var(--gold); border-color: #fff0b8; font-weight: bold; }
+  .aff-tag {
+    display: inline-block; padding: 0 5px; border-radius: 3px;
+    font-size: 10px; font-weight: bold; margin-left: 4px;
+  }
+  .tactic-banner {
+    position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+    background: rgba(18, 11, 6, 0.84); border: 1px solid rgba(240, 207, 123, 0.55);
+    border-radius: 16px; padding: 3px 14px; font-size: 12px; color: #ffe49c;
+    font-family: var(--font-serif); pointer-events: none; z-index: 15;
+    white-space: nowrap; box-shadow: 0 3px 10px rgba(0,0,0,0.6);
+  }
+  .tactic-pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 6px; }
+  .tactic-pill {
+    background: rgba(0,0,0,0.35); border: 1px solid rgba(184,139,59,0.4);
+    border-radius: 5px; padding: 6px 8px; cursor: pointer; font-size: 11.5px; transition: all 0.12s;
+  }
+  .tactic-pill:hover, .tactic-pill.selected { border-color: var(--gold); background: rgba(200,155,60,0.2); }
+  .tactic-pill b { color: var(--gold); font-family: var(--font-serif); font-size: 13px; display: block; }
 
   #toast {
     position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
@@ -441,7 +488,7 @@
   <div class="title-emblem">
     <div class="title-sub">THREE KINGDOMS HEROES II · COLLECTOR EDITION</div>
     <h1 class="title-main">三国群英传II · 百将逐鹿</h1>
-    <div class="title-tagline">100 位定制厚涂名将立绘 · 34 座三国历史名城 · 八大势力实时大地图 · 经典横版百人战场</div>
+    <div class="title-tagline">100 位定制厚涂名将立绘 · 34 座三国历史名城 · 相性劝降与军师技 · 经典横版百人战场</div>
   </div>
 
   <div id="title-showcase" class="portrait-showcase"></div>
@@ -476,7 +523,7 @@
   <div class="map-layout">
     <div class="map-canvas-wrap">
       <canvas id="map-canvas"></canvas>
-      <div id="map-hint" class="map-hint">滚轮缩放 / 拖拽平移大地图；点击城池查看详情，选中我方武将后点「出征」再点绿色相邻城池！</div>
+      <div id="map-hint" class="map-hint">滚轮缩放 / 拖拽平移；在右侧直接多选武将（最多5人），点「出征」后直接点击地图上高亮的相邻城池发兵！</div>
       <div class="map-zoom-ctrls">
         <button onclick="zoomMap(1.2)">＋ 放大</button>
         <button onclick="zoomMap(0.83)">－ 缩小</button>
@@ -499,23 +546,32 @@
         <div class="stat-pill"><span class="lbl">城防</span><span id="side-def" class="val">120</span></div>
         <div class="stat-pill"><span class="lbl">预备兵</span><span id="side-pop" class="val">150</span></div>
       </div>
+      <div id="side-econ-line" class="econ-sub">月收 +45 · 军饷 -20 · 商业 92</div>
       <div id="side-actions" class="city-actions">
-        <button onclick="cityDevelop()">🏛️ 内政开发</button>
-        <button onclick="cityRecruit()">🛡️ 征兵休整</button>
-        <button id="btn-march" class="primary" onclick="startMarchMode()">🚩 武将出征</button>
-        <button id="btn-persuade" onclick="persuadePrisoners()">🤝 招降俘虏</button>
+        <button id="btn-dev" onclick="cityDevelop()">🏛️ 内政开发</button>
+        <button id="btn-rec" onclick="cityRecruit()">🛡️ 征兵休整</button>
+        <button id="btn-march" class="primary" onclick="startMarchMode()">🚩 出征 (0将)</button>
+        <button id="btn-persuade" onclick="persuadePrisoners()">🤝 劝降俘虏</button>
       </div>
       <div id="side-gen-cfg" class="select-row hidden" style="background:rgba(0,0,0,0.3);padding:6px;border-radius:4px;margin-bottom:8px;">
+        <span id="cfg-gen-label" style="color:var(--gold);font-weight:bold;"></span>
         兵种:<select id="cfg-troop" onchange="changeSelectedGenTroop(this.value)"></select>
         阵型:<select id="cfg-form" onchange="changeSelectedGenForm(this.value)"></select>
       </div>
+      <div id="side-squad-bar" class="squad-bar hidden">
+        <span id="side-squad-cnt" style="color:var(--gold)">出征编组: 0/5 将</span>
+        <div style="display:flex;gap:4px;">
+          <button onclick="selectTop5Sidebar()">前5强将</button>
+          <button onclick="clearSidebarSelection()">清空</button>
+        </div>
+      </div>
       <div class="gen-list-title">
-        <span>驻守武将（点击选中）</span>
+        <span id="side-gen-title">驻守武将（点击多选出征）</span>
         <span id="side-gen-count">0人</span>
       </div>
       <div id="side-gen-list"></div>
       <div id="side-prisoner-wrap" class="hidden" style="margin-top:8px;">
-        <div class="gen-list-title"><span style="color:#ff9e7d">在押俘虏</span></div>
+        <div class="gen-list-title"><span style="color:#ff9e7d">在押俘虏（每月可劝降一次）</span></div>
         <div id="side-prisoner-list"></div>
       </div>
     </div>
@@ -577,6 +633,7 @@
 
   <div class="battle-stage">
     <canvas id="battle-canvas"></canvas>
+    <div id="battle-tactic-banner" class="tactic-banner hidden"></div>
     <div id="skill-cutin" class="hidden">
       <img id="cutin-portrait" alt="" />
       <div class="cutin-text">
@@ -597,10 +654,12 @@
     <div class="cmd-group">
       <span class="cmd-label">武将技:</span>
       <button id="btn-skill-1" class="skill-btn" onclick="castPlayerSkill(0)">
+        <div class="sk-cd-bar"></div>
         <div class="sk-top"><span class="sk-name">技能一</span><span class="sk-cost">35 MP</span></div>
         <div class="sk-desc">[1]</div>
       </button>
       <button id="btn-skill-2" class="skill-btn" onclick="castPlayerSkill(1)">
+        <div class="sk-cd-bar"></div>
         <div class="sk-top"><span class="sk-name">技能二</span><span class="sk-cost">25 MP</span></div>
         <div class="sk-desc">[2]</div>
       </button>
@@ -631,33 +690,171 @@ const TROOP_TYPES = {
 };
 
 const FORMATIONS = {
-  square: { id: 'square', name: '方形阵', desc: '攻守均衡，稳步推进' },
-  wedge:  { id: 'wedge',  name: '锥形阵', desc: '锋矢突击，伤害+15%' },
-  goose:  { id: 'goose',  name: '雁形阵', desc: '两翼展开，远程稳固' }
+  square: { id: 'square', name: '方形阵', desc: '稳守阵脚，士兵减伤15%' },
+  wedge:  { id: 'wedge',  name: '锥形阵', desc: '锋矢突击，伤害+15%·移速+12%' },
+  goose:  { id: 'goose',  name: '雁形阵', desc: '两翼展开，弓速+18%·抗技+12%' }
 };
 
 const SKILLS = {
-  rende:    { id: 'rende',    name: '仁德鼓舞', cost: 30, desc: '恢复体力并召唤8名援军', type: 'heal_summon', color: '#6ef5a4' },
-  qinglong: { id: 'qinglong', name: '青龙偃月斩', cost: 36, desc: '巨型青龙刀气横扫全阵', type: 'wave', color: '#2ef2b8', dmg: 46 },
-  yanren:   { id: 'yanren',   name: '燕人咆哮', cost: 34, desc: '震天怒吼击退并重创敌军', type: 'shockwave', color: '#ff6b4a', dmg: 42 },
-  qitan:    { id: 'qitan',    name: '七探盘蛇枪', cost: 34, desc: '银龙七段穿刺直取敌阵', type: 'lance', color: '#bfe6ff', dmg: 44 },
-  yitian:   { id: 'yitian',   name: '倚天剑气', cost: 36, desc: '漫天金色剑雨覆盖敌军', type: 'rain', color: '#ffd866', dmg: 40 },
-  xuanhuo:  { id: 'xuanhuo',  name: '烈火旋灯', cost: 32, desc: '炽热火球环绕爆裂灼烧', type: 'fireorb', color: '#ff8533', dmg: 42 },
-  yehuo:    { id: 'yehuo',    name: '业火焚天', cost: 38, desc: '赤壁烈焰火柱连环轰炸', type: 'firepillar', color: '#ff3b1f', dmg: 48 },
-  guiku:    { id: 'guiku',    name: '鬼哭神号', cost: 42, desc: '群英传神技！紫雷鬼影毁天灭地', type: 'guiku', color: '#c76bff', dmg: 56 },
-  luori:    { id: 'luori',    name: '落日弓',   cost: 22, desc: '连射五支火箭狙击敌方主将', type: 'snipe', color: '#ffaa44', dmg: 34 },
-  fubing:   { id: 'fubing',   name: '伏兵班阵', cost: 26, desc: '召唤10名精锐伏兵助战', type: 'summon', color: '#88e070' },
-  banyue:   { id: 'banyue',   name: '半月斩',   cost: 22, desc: '疾风月牙斩清扫前方敌兵', type: 'wave', color: '#7be3ff', dmg: 30 },
-  bamian:   { id: 'bamian',   name: '八面火',   cost: 24, desc: '向四周迸发八道烈焰火环', type: 'shockwave', color: '#ff7033', dmg: 32 },
-  kuanglei: { id: 'kuanglei', name: '狂雷天牢', cost: 38, desc: '召唤九天雷霆劈杀敌阵', type: 'guiku', color: '#70d6ff', dmg: 50 },
-  bamen:    { id: 'bamen',    name: '八门金锁', cost: 28, desc: '奇门金光冲击并召唤精兵', type: 'heal_summon', color: '#ffe57f' },
-  yanlong:  { id: 'yanlong',  name: '炎龙杀阵', cost: 36, desc: '连环烈焰火柱吞噬敌军', type: 'firepillar', color: '#ff5522', dmg: 46 },
-  bingzhu:  { id: 'bingzhu',  name: '冰柱群峰', cost: 32, desc: '寒冰剑雨从天而降贯穿敌阵', type: 'rain', color: '#8ce6ff', dmg: 38 },
-  longpao:  { id: 'longpao',  name: '龙炮破阵', cost: 30, desc: '猛烈龙炮冲击穿透敌军阵线', type: 'lance', color: '#ff9f43', dmg: 40 },
-  qingguo:  { id: 'qingguo',  name: '倾国倾城', cost: 32, desc: '绝世魅影震慑敌军并回复体力', type: 'charm', color: '#ff80bf', dmg: 36 },
-  taiping:  { id: 'taiping',  name: '太平要术', cost: 40, desc: '苍天黄雷与妖风席卷全场', type: 'guiku', color: '#ffdf4d', dmg: 52 },
-  qingnang: { id: 'qingnang', name: '青囊回春', cost: 26, desc: '神医妙手大幅回复主将体力', type: 'heal_big', color: '#5effb0' }
+  rende:    { id: 'rende',    name: '仁德鼓舞', cost: 30, cd: 12, desc: '恢复体力并召唤8名援军', type: 'heal_summon', color: '#6ef5a4' },
+  qinglong: { id: 'qinglong', name: '青龙偃月斩', cost: 36, cd: 14, desc: '巨型青龙刀气横扫全阵', type: 'wave', color: '#2ef2b8', dmg: 46 },
+  yanren:   { id: 'yanren',   name: '燕人咆哮', cost: 34, cd: 13, desc: '震天怒吼击退并重创敌军', type: 'shockwave', color: '#ff6b4a', dmg: 42 },
+  qitan:    { id: 'qitan',    name: '七探盘蛇枪', cost: 34, cd: 13, desc: '银龙七段穿刺直取敌阵', type: 'lance', color: '#bfe6ff', dmg: 44 },
+  yitian:   { id: 'yitian',   name: '倚天剑气', cost: 36, cd: 14, desc: '漫天金色剑雨覆盖敌军', type: 'rain', color: '#ffd866', dmg: 40 },
+  xuanhuo:  { id: 'xuanhuo',  name: '烈火旋灯', cost: 32, cd: 13, desc: '炽热火球环绕爆裂灼烧', type: 'fireorb', color: '#ff8533', dmg: 42 },
+  yehuo:    { id: 'yehuo',    name: '业火焚天', cost: 38, cd: 15, desc: '赤壁烈焰火柱连环轰炸', type: 'firepillar', color: '#ff3b1f', dmg: 48 },
+  guiku:    { id: 'guiku',    name: '鬼哭神号', cost: 42, cd: 16, desc: '群英传神技！紫雷鬼影毁天灭地', type: 'guiku', color: '#c76bff', dmg: 56 },
+  luori:    { id: 'luori',    name: '落日弓',   cost: 22, cd: 9,  desc: '连射五支火箭狙击敌方主将', type: 'snipe', color: '#ffaa44', dmg: 34 },
+  fubing:   { id: 'fubing',   name: '伏兵班阵', cost: 26, cd: 11, desc: '召唤10名精锐伏兵助战', type: 'summon', color: '#88e070' },
+  banyue:   { id: 'banyue',   name: '半月斩',   cost: 22, cd: 9,  desc: '疾风月牙斩清扫前方敌兵', type: 'wave', color: '#7be3ff', dmg: 30 },
+  bamian:   { id: 'bamian',   name: '八面火',   cost: 24, cd: 10, desc: '向四周迸发八道烈焰火环', type: 'shockwave', color: '#ff7033', dmg: 32 },
+  kuanglei: { id: 'kuanglei', name: '狂雷天牢', cost: 38, cd: 15, desc: '召唤九天雷霆劈杀敌阵', type: 'guiku', color: '#70d6ff', dmg: 50 },
+  bamen:    { id: 'bamen',    name: '八门金锁', cost: 28, cd: 12, desc: '奇门金光冲击并召唤精兵', type: 'heal_summon', color: '#ffe57f' },
+  yanlong:  { id: 'yanlong',  name: '炎龙杀阵', cost: 36, cd: 14, desc: '连环烈焰火柱吞噬敌军', type: 'firepillar', color: '#ff5522', dmg: 46 },
+  bingzhu:  { id: 'bingzhu',  name: '冰柱群峰', cost: 32, cd: 12, desc: '寒冰剑雨从天而降贯穿敌阵', type: 'rain', color: '#8ce6ff', dmg: 38 },
+  longpao:  { id: 'longpao',  name: '龙炮破阵', cost: 30, cd: 11, desc: '猛烈龙炮冲击穿透敌军阵线', type: 'lance', color: '#ff9f43', dmg: 40 },
+  qingguo:  { id: 'qingguo',  name: '倾国倾城', cost: 32, cd: 13, desc: '绝世魅影震慑敌军并回复体力', type: 'charm', color: '#ff80bf', dmg: 36 },
+  taiping:  { id: 'taiping',  name: '太平要术', cost: 40, cd: 16, desc: '苍天黄雷与妖风席卷全场', type: 'guiku', color: '#ffdf4d', dmg: 52 },
+  qingnang: { id: 'qingnang', name: '青囊回春', cost: 26, cd: 12, desc: '神医妙手大幅回复主将体力', type: 'heal_big', color: '#5effb0' }
 };
+const GLOBAL_SKILL_CD = 4.0; // 发动任意武将技后，需蓄气 4 秒才能再次施放
+
+// ==================== KOEI-STYLE AFFINITY (相性 0-149) & LOYALTY ====================
+const FACTION_AFFINITY = {
+  wei: 25, biao: 55, shu: 75, nan: 95, yuan: 105, wu: 125, lu: 142, dong: 148
+};
+const SPECIAL_AFFINITY = {
+  // 蜀汉核心 & 特色相性
+  liubei: [75, 100], guanyu: [75, 100], zhangfei: [76, 100], zhaoyun: [74, 99],
+  zhugeliang: [75, 100], xushu: [73, 94], machao: [80, 88], huangzhong: [71, 90],
+  weiyan: [84, 78], pangtong: [78, 92], jiangwei: [76, 95], fazheng: [79, 86],
+  // 曹魏核心 & 特色相性
+  caocao: [25, 100], xiahoudun: [24, 100], xiahouyuan: [26, 99], dianwei: [25, 100],
+  xuchu: [25, 99], caoren: [24, 98], guojia: [26, 98], xunyu: [29, 94],
+  zhangliao: [31, 88], xuhuang: [29, 90], zhanghe: [34, 84], simayi: [18, 84],
+  jiaxu: [16, 80], pangde: [38, 86], dengai: [20, 88], zhonghui: [14, 76],
+  // 东吴核心 & 特色相性
+  sunquan: [125, 100], sunce: [124, 100], sunjian: [125, 100], zhouyu: [125, 100],
+  lusu: [121, 96], luxun: [126, 96], lvmeng: [124, 95], taishici: [122, 92],
+  ganning: [129, 86], zhoutai: [125, 98], huanggai: [125, 97], chengpu: [125, 96],
+  sunshangxiang: [120, 92], zhugejin: [115, 94],
+  // 群雄
+  lvbu: [142, 70], diaochan: [140, 82], gaoshun: [142, 96], chengong: [138, 88],
+  yuanshao: [105, 100], yanliang: [105, 96], wenchou: [105, 96], gongsunzan: [92, 88],
+  tianfeng: [103, 94], jushou: [104, 95], zhangjiao: [112, 96],
+  dongzhuo: [148, 100], huaxiong: [147, 92], liru: [148, 96], mateng: [82, 90],
+  huatuo: [65, 80], caiwenji: [45, 82], zuoci: [68, 78],
+  liubiao: [55, 100], menghuo: [95, 100], zhurong: [95, 98], zhanglu: [90, 92], liuzhang: [64, 88]
+};
+
+function computeDefaultAffinity(g) {
+  if (SPECIAL_AFFINITY[g.id]) return SPECIAL_AFFINITY[g.id][0];
+  let hash = 0;
+  for (let i = 0; i < g.id.length; i++) hash = (hash * 31 + g.id.charCodeAt(i)) % 13;
+  const base = FACTION_AFFINITY[g.faction] ?? 75;
+  return (base + (hash - 6) + 150) % 150;
+}
+function computeDefaultLoyalty(g) {
+  if (SPECIAL_AFFINITY[g.id]) return SPECIAL_AFFINITY[g.id][1];
+  if (FACTIONS[g.faction]?.leader === g.id) return 100;
+  let hash = 0;
+  for (let i = 0; i < g.id.length; i++) hash = (hash * 17 + g.id.charCodeAt(i)) % 14;
+  return 83 + hash; // 83..96
+}
+GENERAL_TEMPLATES.forEach(g => {
+  g.affinity = computeDefaultAffinity(g);
+  g.baseLoyalty = computeDefaultLoyalty(g);
+});
+
+function affinityDist(a, b) {
+  const d = Math.abs((a ?? 75) - (b ?? 75));
+  return Math.min(d, 150 - d); // 0..75
+}
+function getFactionAffinity(factionId) {
+  const fac = FACTIONS[factionId];
+  if (!fac) return 75;
+  const leader = GENERAL_TEMPLATES.find(g => g.id === fac.leader);
+  return leader ? leader.affinity : (FACTION_AFFINITY[factionId] ?? 75);
+}
+function getAffinityInfo(genAff, factionId) {
+  const d = affinityDist(genAff, getFactionAffinity(factionId));
+  if (d <= 10) return { dist: d, label: '天作之合', color: '#5effb0', bg: 'rgba(46,160,95,0.28)' };
+  if (d <= 24) return { dist: d, label: '相性契合', color: '#9be870', bg: 'rgba(110,180,60,0.24)' };
+  if (d <= 42) return { dist: d, label: '相性尚可', color: '#f0cf7b', bg: 'rgba(190,145,50,0.22)' };
+  if (d <= 58) return { dist: d, label: '相性疏远', color: '#ff9f59', bg: 'rgba(200,100,40,0.25)' };
+  return { dist: d, label: '水火不容', color: '#ff6b6b', bg: 'rgba(190,45,45,0.32)' };
+}
+
+// ==================== OFFICIAL RANKS (群英传官职与带兵上限) ====================
+function getGeneralRank(level) {
+  if (level >= 14) return { title: '大将军', maxSoldiers: 100 };
+  if (level >= 11) return { title: '车骑将军', maxSoldiers: 80 };
+  if (level >= 8)  return { title: '镇军将军', maxSoldiers: 65 };
+  if (level >= 5)  return { title: '偏将军', maxSoldiers: 50 };
+  return { title: '校尉', maxSoldiers: 40 };
+}
+
+// ==================== STRATEGIST TACTICS (三国群英传2 · 阵前军师技) ====================
+const STRATEGIST_TACTICS = [
+  { id: 'steady',  name: '稳固军心', minInt: 0,  desc: '我方士兵生命 +14%' },
+  { id: 'boost',   name: '强化士兵', minInt: 75, desc: '我方士兵攻击 +15%' },
+  { id: 'morale',  name: '鼓舞士气', minInt: 80, desc: '出阵主将开局技力 +20' },
+  { id: 'recover', name: '恢复体力', minInt: 85, desc: '出阵主将每5秒回复4%体力' },
+  { id: 'discord', name: '离间计',   minInt: 88, desc: '敌将开局技力 -20 且攻 -10%' },
+  { id: 'ambush',  name: '十面埋伏', minInt: 92, desc: '开战10秒后召唤8名奇袭伏兵' }
+];
+function getUnlockedTactics(intVal) {
+  return STRATEGIST_TACTICS.filter(t => intVal >= t.minInt);
+}
+
+// ==================== CITY ECONOMY & CAPS HELPERS ====================
+function getCityCaps(c) {
+  const major = ['xuchang','luoyang','changan','chengdu','jianye','ye','xiangyang','xiapi'].includes(c.id);
+  const mid   = c.links && c.links.length >= 4;
+  return {
+    maxGold: major ? 2200 : (mid ? 1600 : 1200),
+    maxPop:  major ? 220  : (mid ? 165  : 120),
+    maxDef:  250
+  };
+}
+function getCityMonthlyFlow(city) {
+  const commerce = city.commerce ?? Math.round((city.gold || 800) / 10);
+  const income = Math.floor(22 + commerce * 0.28);
+  const garrison = getCityGarrison(city.id);
+  const upkeep = garrison.reduce((s, g) => s + 5 + Math.floor(g.soldiers * 0.22), 0);
+  return { income, upkeep, net: income - upkeep, commerce };
+}
+function curYearMonth() {
+  return campaign ? (campaign.year * 12 + campaign.month) : 0;
+}
+function calcPersuadeChance(city, prisoner) {
+  const playerFac = campaign.playerFaction;
+  const dist = affinityDist(prisoner.affinity, getFactionAffinity(playerFac));
+  const garrison = getCityGarrison(city.id);
+  const persuader = garrison.slice().sort((a, b) => b.int - a.int)[0] || null;
+  const pInt = persuader ? persuader.int : 60;
+  const hasLeader = garrison.some(g => g.id === FACTIONS[playerFac].leader);
+  const origFacAlive = Object.values(campaign.cities).some(c => c.owner === prisoner.origFaction);
+  const isOrigLeader = FACTIONS[prisoner.origFaction]?.leader === prisoner.id;
+
+  let affBonus = 0;
+  if (dist <= 10) affBonus = 34;
+  else if (dist <= 24) affBonus = 15;
+  else if (dist <= 42) affBonus = -6;
+  else if (dist <= 58) affBonus = -26;
+  else affBonus = -42;
+
+  let pct = 38 + affBonus + (pInt - 65) * 0.45 - (prisoner.loyalty - 50) * 0.85;
+  if (hasLeader) pct += 10;
+  if (!origFacAlive) pct += 28;
+  if (isOrigLeader && origFacAlive) pct -= 22;
+  return {
+    pct: Math.max(5, Math.min(95, Math.round(pct))),
+    persuader,
+    origFacAlive,
+    affInfo: getAffinityInfo(prisoner.affinity, playerFac)
+  };
+}
 
 // ==================== SOUND ENGINE ====================
 const SFX = {
@@ -711,7 +908,8 @@ function showToast(msg) {
 // ==================== GLOBAL STATE ====================
 let campaign = null;
 let selectedCityId = null;
-let selectedGeneralId = null;
+let selectedGeneralId = null;      // 当前配置兵种/阵型的焦点武将
+let selectedGeneralIds = [];       // 主界面直接多选出征的武将列表（最多5人）
 let marchMode = false;
 let mapPaused = false;
 let mapSpeed = 1;
@@ -741,7 +939,7 @@ function initTitle() {
     const fac = FACTIONS[g.faction];
     const div = document.createElement('div');
     div.className = 'showcase-card';
-    div.title = `${g.name}（${g.title}） 武力${g.str} 智力${g.int}`;
+    div.title = `${g.name}（${g.title}） 武力${g.str} 智力${g.int} 相性${g.affinity}`;
     div.onclick = () => showGeneralProfile(g);
     div.innerHTML = `
       <img src="${PORTRAITS[g.id]}" alt="${g.name}" loading="lazy" />
@@ -818,6 +1016,14 @@ function showGeneralProfile(g, fromGallery=false) {
   const fac = FACTIONS[g.faction];
   const s1 = SKILLS[g.skills[0]], s2 = SKILLS[g.skills[1]];
   const cityName = CITY_TEMPLATES.find(c => c.id === g.city)?.name || '';
+  const aff = g.affinity ?? computeDefaultAffinity(g);
+  const loy = g.loyalty ?? g.baseLoyalty ?? computeDefaultLoyalty(g);
+  const affBadge = campaign ? (() => {
+    const info = getAffinityInfo(aff, campaign.playerFaction);
+    return `<span class="aff-tag" style="color:${info.color};background:${info.bg}">与我方${info.label}</span>`;
+  })() : '';
+  const tactics = getUnlockedTactics(g.int);
+  const bestTac = tactics[tactics.length - 1];
   openModal(`
     <div class="modal-title">
       <span>名将录 · ${g.name}（${g.title}）</span>
@@ -831,9 +1037,10 @@ function showGeneralProfile(g, fromGallery=false) {
       <div style="flex:1;min-width:230px;line-height:1.85;font-size:14px;">
         <div><span class="faction-badge" style="background:${fac.color}">${fac.name}</span> &nbsp; 初始驻城：<b>${cityName}</b> &nbsp; 兵器：<b>${g.weapon}</b></div>
         <div style="margin-top:4px;">兵种：<b>${TROOP_TYPES[g.troop].name}</b> &nbsp;|&nbsp; 武力：<b style="color:#ff9370">${g.str}</b> &nbsp;|&nbsp; 智力：<b style="color:#7cc4ff">${g.int}</b> &nbsp;|&nbsp; 体力：<b>${g.maxHp}</b> &nbsp;|&nbsp; 技力：<b>${g.maxMp}</b></div>
+        <div style="margin-top:4px;">相性：<b style="color:#f0cf7b">${aff}</b> ${affBadge} &nbsp;|&nbsp; 忠诚：<b>${loy}</b> &nbsp;|&nbsp; 军师技：<b style="color:#7df2a4">${bestTac ? bestTac.name : '稳固军心'}</b></div>
         <div style="margin-top:8px;padding:8px 10px;background:rgba(0,0,0,0.35);border-radius:5px;border:1px solid rgba(184,139,59,0.35);">
-          <div><b style="color:var(--gold)">【${s1.name}】</b> (${s1.cost} MP) — ${s1.desc}</div>
-          <div><b style="color:var(--gold)">【${s2.name}】</b> (${s2.cost} MP) — ${s2.desc}</div>
+          <div><b style="color:var(--gold)">【${s1.name}】</b> (${s1.cost} MP · 冷却${s1.cd}s) — ${s1.desc}</div>
+          <div><b style="color:var(--gold)">【${s2.name}】</b> (${s2.cost} MP · 冷却${s2.cd}s) — ${s2.desc}</div>
         </div>
       </div>
     </div>
@@ -872,7 +1079,7 @@ function renderCampaignSetup() {
       <div class="faction-card ${chosenFaction===f.id?'selected':''}" onclick="chosenFaction='${f.id}';renderCampaignSetup()">
         <img src="${PORTRAITS[f.leader]}" alt="${f.name}" />
         <div class="faction-info">
-          <h4><span class="faction-badge" style="background:${f.color};margin-right:6px;">${f.name}</span>${leaderName} · ${cCnt}城 ${gCnt}将</h4>
+          <h4><span class="faction-badge" style="background:${f.color};margin-right:6px;">${f.name}</span>${leaderName} · ${cCnt}城 ${gCnt}将（相性${getFactionAffinity(f.id)}）</h4>
           <p>${f.desc}</p>
         </div>
       </div>
@@ -893,13 +1100,29 @@ function renderCampaignSetup() {
 function startNewCampaign(factionId) {
   closeModal();
   const cities = {};
-  CITY_TEMPLATES.forEach(c => { cities[c.id] = { ...c, links: [...c.links], prisoners: [] }; });
+  CITY_TEMPLATES.forEach(c => {
+    const caps = getCityCaps(c);
+    cities[c.id] = {
+      ...c,
+      gold: Math.min(caps.maxGold, Math.round(c.gold * 0.55)),
+      pop: Math.min(caps.maxPop, Math.round(c.pop * 0.45)),
+      commerce: Math.round(c.gold / 10),
+      maxGold: caps.maxGold, maxPop: caps.maxPop, maxDef: caps.maxDef,
+      devMonth: -1, recMonth: -1,
+      links: [...c.links], prisoners: []
+    };
+  });
   const generals = {};
   GENERAL_TEMPLATES.forEach(g => {
+    const rank = getGeneralRank(3);
     generals[g.id] = {
-      ...g, level: 3, exp: 0,
+      ...g, origFaction: g.faction,
+      affinity: g.affinity ?? computeDefaultAffinity(g),
+      loyalty: g.baseLoyalty ?? computeDefaultLoyalty(g),
+      lastPersuadeYm: -1,
+      level: 3, exp: 0,
       hp: g.maxHp, mp: g.maxMp,
-      soldiers: 36, maxSoldiers: 40,
+      soldiers: 30, maxSoldiers: rank.maxSoldiers,
       formation: 'square', status: 'city'
     };
   });
@@ -912,6 +1135,7 @@ function startNewCampaign(factionId) {
   const firstCity = Object.values(cities).find(c => c.owner === factionId);
   selectedCityId = firstCity ? firstCity.id : 'xinye';
   selectedGeneralId = null;
+  selectedGeneralIds = [];
   marchMode = false; mapPaused = false; mapSpeed = 1;
   enterMapScreen();
   resetMapView();
@@ -925,18 +1149,34 @@ function saveCampaign(notify) {
 }
 
 let siege = null;
-let marchDraft = { cityId: null, generalIds: [], toCityId: null };
 
 function loadCampaign() {
   const raw = localStorage.getItem('sg2_v2_campaign_save');
   if (!raw) return;
   try {
     campaign = JSON.parse(raw);
-    // Migrate legacy single-general armies & clean any mismatched garrison
     (campaign.armies || []).forEach(a => {
       if (!Array.isArray(a.generalIds)) a.generalIds = a.generalId ? [a.generalId] : [];
     });
+    Object.values(campaign.cities).forEach(c => {
+      const caps = getCityCaps(c);
+      if (c.maxGold == null) c.maxGold = caps.maxGold;
+      if (c.maxPop == null) c.maxPop = caps.maxPop;
+      if (c.maxDef == null) c.maxDef = caps.maxDef;
+      if (c.commerce == null) c.commerce = Math.min(200, Math.round((c.gold || 600) / 10));
+      if (c.devMonth == null) c.devMonth = -1;
+      if (c.recMonth == null) c.recMonth = -1;
+      c.gold = Math.min(c.maxGold, c.gold);
+      c.pop = Math.min(c.maxPop, c.pop);
+    });
     Object.values(campaign.generals).forEach(g => {
+      const tpl = GENERAL_TEMPLATES.find(x => x.id === g.id);
+      if (g.affinity == null) g.affinity = tpl ? tpl.affinity : computeDefaultAffinity(g);
+      if (g.loyalty == null) g.loyalty = tpl ? tpl.baseLoyalty : computeDefaultLoyalty(g);
+      if (!g.origFaction) g.origFaction = tpl ? tpl.faction : g.faction;
+      if (g.lastPersuadeYm == null) g.lastPersuadeYm = -1;
+      const rank = getGeneralRank(g.level || 3);
+      if (!g.maxSoldiers || g.maxSoldiers < rank.maxSoldiers) g.maxSoldiers = rank.maxSoldiers;
       if (g.status === 'city' && g.city && campaign.cities[g.city] && campaign.cities[g.city].owner !== g.faction) {
         const fb = Object.values(campaign.cities).find(c => c.owner === g.faction);
         if (fb) { g.city = fb.id; }
@@ -945,7 +1185,7 @@ function loadCampaign() {
     });
     const firstCity = Object.values(campaign.cities).find(c => c.owner === campaign.playerFaction) || Object.values(campaign.cities)[0];
     selectedCityId = firstCity.id;
-    selectedGeneralId = null; marchMode = false; mapPaused = false;
+    selectedGeneralId = null; selectedGeneralIds = []; marchMode = false; mapPaused = false;
     enterMapScreen();
     resetMapView();
     showToast('已读取上次霸业存档');
@@ -1003,6 +1243,7 @@ function zoomMap(factor) {
 function jumpToCity(cid) {
   if (!cid || !campaign || !campaign.cities[cid]) return;
   selectedCityId = cid;
+  selectedGeneralIds = [];
   marchMode = false;
   const c = campaign.cities[cid];
   const wrap = mapCanvas.parentElement;
@@ -1042,37 +1283,80 @@ function updateMapTopBar() {
   renderMapLegend();
 }
 
+function updateMapHint() {
+  const hint = document.getElementById('map-hint');
+  if (!hint || !campaign || !selectedCityId) return;
+  const city = campaign.cities[selectedCityId];
+  if (marchMode && selectedGeneralIds.length) {
+    const names = selectedGeneralIds.map(id => campaign.generals[id]?.name).filter(Boolean).join('、');
+    const cost = selectedGeneralIds.length * 30;
+    hint.innerHTML = `<b style="color:#5effb0">【出征模式】</b>自<b>${city.name}</b>派出 <b>${selectedGeneralIds.length}将</b>（${names}，粮饷${cost}金）— 请直接点击地图上<b style="color:#ffe285">高亮的相邻城池</b>发兵！（右键或点「取消出征」退出）`;
+  } else {
+    hint.textContent = '滚轮缩放 / 拖拽平移；在右侧直接勾选多名武将（最多5人），点「出征」后直接点击地图上高亮的相邻城池发兵！';
+  }
+}
+
 function renderCitySidebar() {
   if (!campaign || !selectedCityId) return;
   const city = campaign.cities[selectedCityId];
   const fac = FACTIONS[city.owner];
   const isMine = city.owner === campaign.playerFaction;
+  const ym = curYearMonth();
 
   document.getElementById('side-city-name').textContent = city.name;
   document.getElementById('side-city-region').textContent = `${city.region} · 连通${city.links.length}城`;
   const ob = document.getElementById('side-city-owner');
   ob.textContent = fac.name; ob.style.background = fac.color;
-  document.getElementById('side-gold').textContent = Math.floor(city.gold);
-  document.getElementById('side-def').textContent = Math.floor(city.def);
-  document.getElementById('side-pop').textContent = Math.floor(city.pop);
+  document.getElementById('side-gold').textContent = `${Math.floor(city.gold)}/${city.maxGold}`;
+  document.getElementById('side-def').textContent = `${Math.floor(city.def)}/${city.maxDef}`;
+  document.getElementById('side-pop').textContent = `${Math.floor(city.pop)}/${city.maxPop}`;
+
+  const flow = getCityMonthlyFlow(city);
+  const netColor = flow.net >= 0 ? '#7df2a4' : '#ff8a75';
+  const netSign = flow.net >= 0 ? '+' : '';
+  document.getElementById('side-econ-line').innerHTML =
+    `月税 <b style="color:#f0cf7b">+${flow.income}</b> · 军饷 <b style="color:#ff9e85">-${flow.upkeep}</b> · 净 <b style="color:${netColor}">${netSign}${flow.net}</b> · 商业 ${flow.commerce}`;
 
   const gens = getCityGarrison(city.id);
   document.getElementById('side-gen-count').textContent = `${gens.length}人`;
 
-  if (isMine && (!selectedGeneralId || !gens.find(g => g.id === selectedGeneralId))) {
-    selectedGeneralId = gens[0] ? gens[0].id : null;
+  // Prune selectedGeneralIds to valid generals in this city
+  const validIds = new Set(gens.map(g => g.id));
+  selectedGeneralIds = isMine ? selectedGeneralIds.filter(id => validIds.has(id)) : [];
+  if (isMine && (!selectedGeneralId || !validIds.has(selectedGeneralId))) {
+    selectedGeneralId = selectedGeneralIds[0] || (gens[0] ? gens[0].id : null);
   }
+  if (!isMine || !selectedGeneralIds.length) marchMode = false;
 
   document.getElementById('side-actions').classList.toggle('hidden', !isMine);
-  document.getElementById('btn-march').textContent = '🚩 编队出征(最多5将)';
-  document.getElementById('btn-march').classList.toggle('active-cmd', marchMode);
-  document.getElementById('btn-march').disabled = !gens.length;
+  const devDone = city.devMonth === ym;
+  const recDone = city.recMonth === ym;
+  const btnDev = document.getElementById('btn-dev');
+  const btnRec = document.getElementById('btn-rec');
+  btnDev.textContent = devDone ? '🏛️ 内政(本月已办)' : '🏛️ 内政开发(120金)';
+  btnDev.disabled = devDone || city.gold < 120;
+  btnRec.textContent = recDone ? '🛡️ 征兵(本月已办)' : '🛡️ 征兵休整(90金)';
+  btnRec.disabled = recDone || !gens.length || city.gold < 90;
+
+  const btnMarch = document.getElementById('btn-march');
+  const selCnt = selectedGeneralIds.length;
+  btnMarch.textContent = marchMode ? `✖ 取消出征(${selCnt}将)` : `🚩 出征 (${selCnt}将)`;
+  btnMarch.classList.toggle('active-cmd', marchMode);
+  btnMarch.disabled = !gens.length;
   document.getElementById('btn-persuade').disabled = !city.prisoners.length;
+
+  const squadBar = document.getElementById('side-squad-bar');
+  squadBar.classList.toggle('hidden', !isMine || !gens.length);
+  if (isMine && gens.length) {
+    document.getElementById('side-squad-cnt').textContent = `出征编组: ${selCnt}/5 将（粮饷${selCnt * 30}金）`;
+  }
+  document.getElementById('side-gen-title').textContent = isMine ? '驻守武将（点击直接多选出征）' : '驻守武将（点击查看资料）';
 
   const cfgRow = document.getElementById('side-gen-cfg');
   if (isMine && selectedGeneralId) {
     const sg = campaign.generals[selectedGeneralId];
     cfgRow.classList.remove('hidden');
+    document.getElementById('cfg-gen-label').textContent = sg.name + ':';
     document.getElementById('cfg-troop').innerHTML = Object.values(TROOP_TYPES).map(t => `<option value="${t.id}" ${sg.troop===t.id?'selected':''}>${t.name}</option>`).join('');
     document.getElementById('cfg-form').innerHTML = Object.values(FORMATIONS).map(f => `<option value="${f.id}" ${sg.formation===f.id?'selected':''}>${f.name}</option>`).join('');
   } else {
@@ -1084,20 +1368,27 @@ function renderCitySidebar() {
     list.innerHTML = `<div style="font-size:12px;color:var(--text-muted);padding:10px;text-align:center;">空城无将驻守</div>`;
   } else {
     list.innerHTML = gens.map(g => {
-      const sel = isMine && g.id === selectedGeneralId ? 'selected' : '';
+      const checked = isMine && selectedGeneralIds.includes(g.id);
+      const lowHp = g.hp < 20;
+      const rank = getGeneralRank(g.level);
+      const loyColor = g.loyalty >= 85 ? '#7df2a4' : (g.loyalty >= 65 ? '#f0cf7b' : '#ff7b6b');
       return `
-        <div class="gen-card ${sel}" onclick="selectGeneral('${g.id}')">
+        <div class="gen-card ${checked ? 'selected' : ''}" style="${isMine && lowHp ? 'opacity:0.65;' : ''}"
+             onclick="${isMine ? `toggleSelectGeneral('${g.id}')` : `showGeneralProfile(campaign.generals['${g.id}'])`}">
           <img src="${PORTRAITS[g.id]}" alt="${g.name}" />
           <div class="gen-card-body">
             <div class="gen-card-top">
-              <span class="gen-card-name">${g.name}</span>
-              <span class="gen-card-lv">Lv.${g.level} ${TROOP_TYPES[g.troop].name}</span>
+              <span class="gen-card-name">${isMine ? `<span class="gen-check">${checked ? '✓' : ''}</span>` : ''}${g.name}</span>
+              <span class="gen-card-lv">Lv.${g.level} ${rank.title} · ${TROOP_TYPES[g.troop].name}</span>
             </div>
-            <div class="gen-card-meta">武${g.str} 智${g.int} · 兵力 ${g.soldiers}/${g.maxSoldiers}</div>
+            <div class="gen-card-meta">武${g.str} 智${g.int} · 忠<span style="color:${loyColor}">${Math.floor(g.loyalty)}</span> · 兵 ${g.soldiers}/${g.maxSoldiers}</div>
             <div class="mini-bars">
               <div class="mini-bar"><div style="width:${(g.hp/g.maxHp)*100}%;background:#e74c3c"></div></div>
               <div class="mini-bar"><div style="width:${(g.mp/g.maxMp)*100}%;background:#4aa3ff"></div></div>
             </div>
+            ${isMine && g.loyalty < 95 ? `<div style="margin-top:4px;display:flex;justify-content:flex-end;">
+              <button style="padding:1px 7px;font-size:10.5px;" onclick="event.stopPropagation();rewardGeneral('${g.id}')">🎁 赏赐(40金 +12忠)</button>
+            </div>` : ''}
           </div>
         </div>
       `;
@@ -1109,14 +1400,25 @@ function renderCitySidebar() {
     pWrap.classList.remove('hidden');
     document.getElementById('side-prisoner-list').innerHTML = city.prisoners.map(gid => {
       const g = campaign.generals[gid];
+      const info = isMine ? calcPersuadeChance(city, g) : null;
+      const tried = g.lastPersuadeYm === ym;
       return `
-        <div class="gen-card" style="opacity:0.92;">
+        <div class="gen-card" style="opacity:0.94;">
           <img src="${PORTRAITS[g.id]}" alt="${g.name}" />
           <div class="gen-card-body">
-            <div class="gen-card-top"><span class="gen-card-name">${g.name}</span><span class="gen-card-lv" style="color:#ff9e7d">在押俘虏</span></div>
-            <div class="gen-card-meta">原属${FACTIONS[g.faction].name} · 武${g.str} 智${g.int}</div>
-            ${isMine ? `<div style="display:flex;gap:5px;margin-top:4px;">
-              <button style="padding:2px 8px;font-size:11px;" onclick="event.stopPropagation();persuadeOne('${g.id}')">🤝 招降(200金)</button>
+            <div class="gen-card-top">
+              <span class="gen-card-name">${g.name}</span>
+              <span class="gen-card-lv" style="color:#ff9e7d">忠${Math.floor(g.loyalty)} · 相性${g.affinity}</span>
+            </div>
+            <div class="gen-card-meta">
+              原属${FACTIONS[g.origFaction || g.faction].name} · 武${g.str} 智${g.int}
+              ${info ? `<span class="aff-tag" style="color:${info.affInfo.color};background:${info.affInfo.bg}">${info.affInfo.label}</span>` : ''}
+            </div>
+            ${isMine ? `<div style="font-size:10.5px;color:#d6bfa0;margin-top:2px;">
+              说客: ${info.persuader ? info.persuader.name + '(智' + info.persuader.int + ')' : '无'} · 预计成功率 <b style="color:${info.pct>=60?'#7df2a4':(info.pct>=30?'#f0cf7b':'#ff8a75')}">${info.pct}%</b>${!info.origFacAlive ? ' (亡国加成)' : ''}
+            </div>
+            <div style="display:flex;gap:5px;margin-top:4px;">
+              <button style="padding:2px 8px;font-size:11px;" ${tried ? 'disabled' : ''} onclick="event.stopPropagation();persuadeOne('${g.id}')">${tried ? '⏳ 本月已劝降' : '🤝 劝降(150金)'}</button>
               <button style="padding:2px 8px;font-size:11px;" onclick="event.stopPropagation();releasePrisoner('${g.id}')">🕊️ 释放</button>
             </div>` : ''}
           </div>
@@ -1124,41 +1426,101 @@ function renderCitySidebar() {
       `;
     }).join('');
   } else { pWrap.classList.add('hidden'); }
+
+  updateMapHint();
 }
 
-function selectGeneral(gid) { selectedGeneralId = gid; marchMode = false; renderCitySidebar(); }
+function toggleSelectGeneral(gid) {
+  const g = campaign.generals[gid];
+  if (!g) return;
+  selectedGeneralId = gid;
+  const idx = selectedGeneralIds.indexOf(gid);
+  if (idx >= 0) {
+    selectedGeneralIds.splice(idx, 1);
+  } else {
+    if (g.hp < 20) { showToast(`${g.name} 体力过低（<20），请先休整！`); renderCitySidebar(); return; }
+    if (selectedGeneralIds.length >= 5) { showToast('一支军团最多编组 5 名武将！'); renderCitySidebar(); return; }
+    selectedGeneralIds.push(gid);
+  }
+  renderCitySidebar();
+}
+function selectTop5Sidebar() {
+  if (!campaign || !selectedCityId) return;
+  const gens = getCityGarrison(selectedCityId)
+    .filter(g => g.hp >= 20)
+    .sort((a, b) => (b.str + b.int * 0.4) - (a.str + a.int * 0.4));
+  selectedGeneralIds = gens.slice(0, 5).map(g => g.id);
+  if (selectedGeneralIds.length) selectedGeneralId = selectedGeneralIds[0];
+  renderCitySidebar();
+}
+function clearSidebarSelection() {
+  selectedGeneralIds = [];
+  marchMode = false;
+  renderCitySidebar();
+}
 function changeSelectedGenTroop(v) { if (selectedGeneralId && campaign) { campaign.generals[selectedGeneralId].troop = v; renderCitySidebar(); } }
 function changeSelectedGenForm(v)  { if (selectedGeneralId && campaign) { campaign.generals[selectedGeneralId].formation = v; renderCitySidebar(); } }
 
+function rewardGeneral(gid) {
+  const c = campaign.cities[selectedCityId];
+  const g = campaign.generals[gid];
+  if (!c || !g || c.owner !== campaign.playerFaction) return;
+  if (c.gold < 40) return showToast('赏赐需要 40 金！');
+  c.gold -= 40;
+  g.loyalty = Math.min(100, g.loyalty + 12);
+  addMapLog(`【赏赐】重赏 ${g.name}，其忠诚提升至 ${Math.floor(g.loyalty)}。`);
+  showToast(`${g.name} 感激涕零，忠诚 +12！`);
+  renderCitySidebar();
+}
+
 function cityDevelop() {
   const c = campaign.cities[selectedCityId];
+  const ym = curYearMonth();
   if (c.owner !== campaign.playerFaction) return;
+  if (c.devMonth === ym) return showToast('本城本月已完成内政开发，请下月再行治理');
   if (c.gold < 120) return showToast('金钱不足（需要120金）');
-  c.gold -= 120; c.def = Math.min(300, c.def + 25); c.pop = Math.min(500, c.pop + 35);
-  addMapLog(`【内政】${c.name}修筑城防并安抚百姓，城防+25、预备兵+35。`);
+  const bestPol = getCityGarrison(c.id).reduce((m, g) => Math.max(m, g.int), 60);
+  const bonus = bestPol >= 90 ? 1.35 : (bestPol >= 80 ? 1.18 : 1.0);
+  const defAdd = Math.round(12 * bonus);
+  const comAdd = Math.round(9 * bonus);
+  const popAdd = Math.round(11 * bonus);
+  c.gold -= 120;
+  c.devMonth = ym;
+  c.def = Math.min(c.maxDef, c.def + defAdd);
+  c.commerce = Math.min(200, (c.commerce || 80) + comAdd);
+  c.pop = Math.min(c.maxPop, c.pop + popAdd);
+  addMapLog(`【内政】${c.name}劝课农桑修缮城池，城防+${defAdd}、商业+${comAdd}、预备兵+${popAdd}。`);
   renderCitySidebar();
 }
 
 function cityRecruit() {
   const c = campaign.cities[selectedCityId];
+  const ym = curYearMonth();
   if (c.owner !== campaign.playerFaction) return;
+  if (c.recMonth === ym) return showToast('本城本月已征兵休整过，请下月再行补员');
   const gens = getCityGarrison(c.id);
   if (!gens.length) return showToast('城中无将可补员');
-  if (c.gold < 100) return showToast('金钱不足（需要100金）');
-  c.gold -= 100;
+  if (c.gold < 90) return showToast('金钱不足（需要90金）');
+  c.gold -= 90;
+  c.recMonth = ym;
+  let totalAdded = 0;
   gens.forEach(g => {
-    g.hp = g.maxHp; g.mp = g.maxMp;
-    const take = Math.min(g.maxSoldiers - g.soldiers, Math.floor(c.pop));
-    g.soldiers += take; c.pop -= take;
+    g.hp = Math.min(g.maxHp, g.hp + Math.round(g.maxHp * 0.35));
+    g.mp = Math.min(g.maxMp, g.mp + Math.round(g.maxMp * 0.40));
+    const take = Math.min(16, g.maxSoldiers - g.soldiers, Math.floor(c.pop));
+    g.soldiers += take; c.pop -= take; totalAdded += take;
   });
-  addMapLog(`【休整】${c.name}全军休整补兵，武将体力与技力已恢复！`);
+  addMapLog(`【休整】${c.name}点兵休整，补充兵力 ${totalAdded} 人，诸将伤势恢复！`);
   renderCitySidebar();
 }
 
 function persuadePrisoners() {
   const c = campaign.cities[selectedCityId];
   if (c.owner !== campaign.playerFaction || !c.prisoners.length) return;
-  persuadeOne(c.prisoners[0]);
+  const ym = curYearMonth();
+  const avail = c.prisoners.find(id => campaign.generals[id].lastPersuadeYm !== ym);
+  if (!avail) return showToast('城中所有俘虏本月均已劝降过，请下月再试！');
+  persuadeOne(avail);
 }
 
 function persuadeOne(gid) {
@@ -1166,15 +1528,38 @@ function persuadeOne(gid) {
   if (c.owner !== campaign.playerFaction) return;
   const idx = c.prisoners.indexOf(gid);
   if (idx === -1) return;
-  if (c.gold < 200) return showToast('招降需要200金！');
-  c.gold -= 200;
-  c.prisoners.splice(idx, 1);
   const g = campaign.generals[gid];
-  g.faction = campaign.playerFaction; g.status = 'city'; g.city = c.id;
-  g.hp = g.maxHp; g.mp = g.maxMp; g.soldiers = Math.min(g.maxSoldiers, 32);
-  addMapLog(`【喜报】${g.name}感念大义，已正式归降${FACTIONS[campaign.playerFaction].name}！`);
-  showToast(`${g.name} 已归降麾下！`);
-  SFX.victory(); updateMapTopBar(); renderCitySidebar();
+  const ym = curYearMonth();
+  if (g.lastPersuadeYm === ym) return showToast(`${g.name} 本月已劝降过，请下月再试`);
+  if (c.gold < 150) return showToast('劝降礼金需要 150 金！');
+
+  const info = calcPersuadeChance(c, g);
+  c.gold -= 150;
+  g.lastPersuadeYm = ym;
+  const roll = Math.random() * 100;
+
+  if (roll < info.pct) {
+    c.prisoners.splice(idx, 1);
+    g.faction = campaign.playerFaction; g.status = 'city'; g.city = c.id;
+    g.hp = Math.round(g.maxHp * 0.85); g.mp = Math.round(g.maxMp * 0.8);
+    g.soldiers = Math.min(g.maxSoldiers, 20);
+    // Initial loyalty depends on affinity with player's leader!
+    const dist = affinityDist(g.affinity, getFactionAffinity(campaign.playerFaction));
+    g.loyalty = Math.max(52, Math.min(88, Math.round(86 - dist * 0.45)));
+    addMapLog(`【招降成功】${info.persuader ? info.persuader.name + '晓以大义，' : ''}${g.name}（相性${g.affinity}·${info.affInfo.label}）归降${FACTIONS[campaign.playerFaction].name}！`);
+    showToast(`🎉 ${g.name} 已归降麾下！（初始忠诚 ${g.loyalty}）`);
+    SFX.victory(); updateMapTopBar(); renderCitySidebar();
+  } else {
+    const loyDrop = Math.max(3, Math.min(11, Math.round(5 + ((info.persuader?.int || 65) - 65) * 0.08 - (info.affInfo.dist > 45 ? 2 : 0))));
+    g.loyalty = Math.max(15, g.loyalty - loyDrop);
+    const quotes = info.affInfo.dist > 45
+      ? ['道不同不相为谋，休得再言！', '某宁死不屈，岂肯事汝！']
+      : (g.loyalty > 70 ? ['忠臣不事二主，容某再思！', '旧主待我不薄，恕难从命。'] : ['此事干系重大，容我再斟酌几日……']);
+    const q = quotes[Math.floor(Math.random() * quotes.length)];
+    addMapLog(`【劝降未果】${g.name}拒降：「${q}」（忠诚-${loyDrop}，降至${Math.floor(g.loyalty)}）`);
+    showToast(`${g.name} 婉拒了劝降（忠诚 -${loyDrop}，下月可再劝）`);
+    renderCitySidebar();
+  }
 }
 
 function releasePrisoner(gid) {
@@ -1186,123 +1571,42 @@ function releasePrisoner(gid) {
   const g = campaign.generals[gid];
   const fb = Object.values(campaign.cities).find(x => x.owner === g.faction);
   if (fb) { g.status = 'city'; g.city = fb.id; g.hp = Math.round(g.maxHp * 0.6); }
-  else { g.status = 'city'; g.city = c.id; g.faction = campaign.playerFaction; }
+  else { g.status = 'city'; g.city = c.id; g.faction = campaign.playerFaction; g.loyalty = 65; }
   addMapLog(`【释放】释放了在押俘虏 ${g.name}。`);
   renderCitySidebar();
 }
 
-// ==================== MULTI-GENERAL MARCH FORMATION MODAL (UP TO 5) ====================
+// ==================== DIRECT MAIN-SCREEN MULTI-GENERAL MARCH (NO MODAL!) ====================
 function startMarchMode() {
   const c = campaign.cities[selectedCityId];
   if (!c || c.owner !== campaign.playerFaction) return;
-  const gens = getCityGarrison(c.id).filter(g => g.hp >= 20);
-  if (!gens.length) return showToast('城中无可出战武将（请先征兵休整）');
-  const defaultSel = selectedGeneralId && gens.find(g => g.id === selectedGeneralId)
-    ? [selectedGeneralId]
-    : [gens[0].id];
-  marchDraft = { cityId: c.id, generalIds: defaultSel, toCityId: c.links[0] || null };
-  renderMarchModal();
-}
-
-function toggleMarchGen(gid) {
-  const i = marchDraft.generalIds.indexOf(gid);
-  if (i >= 0) {
-    marchDraft.generalIds.splice(i, 1);
-  } else {
-    if (marchDraft.generalIds.length >= 5) return showToast('一支军团最多编组 5 名武将！');
-    marchDraft.generalIds.push(gid);
+  if (marchMode) {
+    marchMode = false;
+    renderCitySidebar();
+    return;
   }
-  renderMarchModal();
-}
-
-function selectTop5March() {
-  const gens = getCityGarrison(marchDraft.cityId)
-    .filter(g => g.hp >= 20)
-    .sort((a, b) => (b.str + b.int * 0.4) - (a.str + a.int * 0.4));
-  marchDraft.generalIds = gens.slice(0, 5).map(g => g.id);
-  renderMarchModal();
-}
-
-function renderMarchModal() {
-  const fromC = campaign.cities[marchDraft.cityId];
-  const gens = getCityGarrison(fromC.id);
-  const genCards = gens.map(g => {
-    const checked = marchDraft.generalIds.includes(g.id);
-    const lowHp = g.hp < 20;
-    return `
-      <div class="gen-card ${checked ? 'selected' : ''}" style="${lowHp ? 'opacity:0.45;cursor:not-allowed;' : ''}"
-           onclick="${lowHp ? "showToast('体力过低，请先休整')" : `toggleMarchGen('${g.id}')`}">
-        <img src="${PORTRAITS[g.id]}" alt="${g.name}" />
-        <div class="gen-card-body">
-          <div class="gen-card-top">
-            <span class="gen-card-name">${checked ? '✅ ' : ''}${g.name}</span>
-            <span class="gen-card-lv">Lv.${g.level} ${TROOP_TYPES[g.troop].name}</span>
-          </div>
-          <div class="gen-card-meta">武${g.str} 智${g.int} · 体力${Math.ceil(g.hp)}/${g.maxHp} · 兵${g.soldiers}</div>
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  const targetCards = fromC.links.map(tid => {
-    const tc = campaign.cities[tid];
-    const tfac = FACTIONS[tc.owner];
-    const defCnt = getCityGarrison(tid).length;
-    const isFriend = tc.owner === campaign.playerFaction;
-    const sel = marchDraft.toCityId === tid ? 'selected' : '';
-    return `
-      <div class="faction-card ${sel}" style="padding:8px 10px;" onclick="marchDraft.toCityId='${tid}';renderMarchModal()">
-        <div class="faction-info">
-          <h4>
-            <span class="faction-badge" style="background:${tfac.color};margin-right:6px;">${tfac.name}</span>
-            ${tc.name}（${tc.region}）
-          </h4>
-          <p>${isFriend ? `友城调防 · 现驻 ${defCnt} 将` : `敌方城池 · 守军 ${defCnt} 将 · 城防 ${Math.floor(tc.def)}`}</p>
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  openModal(`
-    <div class="modal-title">
-      <span>🚩 编队出征 · 自【${fromC.name}】发兵（已选 ${marchDraft.generalIds.length}/5 将）</span>
-      <button onclick="closeModal()">取消</button>
-    </div>
-    <div class="skirmish-cols">
-      <div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <span style="font-family:var(--font-serif);font-size:15px;color:var(--gold);">1. 选择出征武将（最多 5 人）</span>
-          <div style="display:flex;gap:5px;">
-            <button style="padding:3px 8px;font-size:11px;" onclick="selectTop5March()">一键选前5强将</button>
-            <button style="padding:3px 8px;font-size:11px;" onclick="marchDraft.generalIds=[];renderMarchModal()">清空</button>
-          </div>
-        </div>
-        <div style="max-height:330px;overflow-y:auto;padding-right:4px;">${genCards}</div>
-      </div>
-      <div>
-        <div style="font-family:var(--font-serif);font-size:15px;color:var(--gold);margin-bottom:6px;">2. 选择行军目标城池</div>
-        <div style="display:flex;flex-direction:column;gap:8px;max-height:330px;overflow-y:auto;">${targetCards}</div>
-      </div>
-    </div>
-    <div style="text-align:right;margin-top:14px;">
-      <button class="primary" style="padding:10px 28px;font-size:15px;"
-              ${(!marchDraft.generalIds.length || !marchDraft.toCityId) ? 'disabled' : ''}
-              onclick="confirmDispatchMarch()">🚩 全军出发！（${marchDraft.generalIds.length} 将）</button>
-    </div>
-  `);
-}
-
-function confirmDispatchMarch() {
-  if (!marchDraft.generalIds.length || !marchDraft.toCityId) return;
-  dispatchArmy(marchDraft.generalIds, marchDraft.cityId, marchDraft.toCityId);
-  closeModal();
+  const healthy = getCityGarrison(c.id).filter(g => g.hp >= 20);
+  if (!healthy.length) return showToast('城中无可出战武将（请先征兵休整）');
+  // Auto-select top healthy general if player hasn't checked anyone yet
+  selectedGeneralIds = selectedGeneralIds.filter(id => healthy.some(g => g.id === id));
+  if (!selectedGeneralIds.length) {
+    selectedGeneralIds = [healthy[0].id];
+    selectedGeneralId = healthy[0].id;
+  }
+  const cost = selectedGeneralIds.length * 30;
+  if (c.gold < cost) return showToast(`出征粮饷不足！（${selectedGeneralIds.length}将需 ${cost} 金）`);
+  marchMode = true;
   renderCitySidebar();
+  showToast(`已编组 ${selectedGeneralIds.length} 将，请直接点击地图上高亮的相邻城池！`);
 }
 
 function dispatchArmy(generalIds, fromCityId, toCityId) {
   const ids = Array.isArray(generalIds) ? [...generalIds] : [generalIds];
   if (!ids.length) return;
+  const fromC = campaign.cities[fromCityId];
   const lead = campaign.generals[ids[0]];
+  const supplyCost = ids.length * 30;
+  if (fromC && fromC.gold >= supplyCost) fromC.gold -= supplyCost;
   let totalSoldiers = 0;
   ids.forEach(gid => {
     const g = campaign.generals[gid];
@@ -1314,7 +1618,7 @@ function dispatchArmy(generalIds, fromCityId, toCityId) {
     generalIds: ids, faction: lead.faction, fromCity: fromCityId, toCity: toCityId, progress: 0
   });
   const names = ids.map(id => campaign.generals[id].name).join('、');
-  addMapLog(`【出征】${FACTIONS[lead.faction].name}【${names}】共${ids.length}将(${totalSoldiers}兵)自${campaign.cities[fromCityId].name}开赴${campaign.cities[toCityId].name}！`);
+  addMapLog(`【出征】${FACTIONS[lead.faction].name}【${names}】共${ids.length}将(${totalSoldiers}兵)自${fromC.name}开赴${campaign.cities[toCityId].name}！`);
   SFX.drum();
 }
 
@@ -1334,9 +1638,18 @@ mapCanvas.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 mapCanvas.addEventListener('mousedown', (e) => {
+  if (e.button === 2) return;
   mapCam.dragging = true; mapCam.moved = false;
   mapCam.sx = e.clientX; mapCam.sy = e.clientY;
   mapCam.sox = mapCam.ox; mapCam.soy = mapCam.oy;
+});
+mapCanvas.addEventListener('contextmenu', (e) => {
+  if (marchMode) {
+    e.preventDefault();
+    marchMode = false;
+    renderCitySidebar();
+    showToast('已取消出征');
+  }
 });
 window.addEventListener('mousemove', (e) => {
   if (!mapCam.dragging) return;
@@ -1359,7 +1672,38 @@ mapCanvas.addEventListener('click', (e) => {
   }
   if (!clickedCity) return;
 
-  selectedCityId = clickedCity.id;
+  if (marchMode && selectedCityId) {
+    const fromC = campaign.cities[selectedCityId];
+    if (clickedCity.id === fromC.id) {
+      marchMode = false;
+      renderCitySidebar();
+      return;
+    }
+    if (fromC.links.includes(clickedCity.id)) {
+      const cost = selectedGeneralIds.length * 30;
+      if (fromC.gold < cost) {
+        showToast(`出征粮饷不足！（需 ${cost} 金）`);
+        marchMode = false;
+        renderCitySidebar();
+        return;
+      }
+      const squad = [...selectedGeneralIds];
+      marchMode = false;
+      selectedGeneralIds = [];
+      dispatchArmy(squad, fromC.id, clickedCity.id);
+      renderCitySidebar();
+      return;
+    } else {
+      showToast(`【${clickedCity.name}】与【${fromC.name}】不相邻，请点击高亮的相邻城池！`);
+      return;
+    }
+  }
+
+  if (selectedCityId !== clickedCity.id) {
+    selectedCityId = clickedCity.id;
+    selectedGeneralIds = [];
+    selectedGeneralId = null;
+  }
   marchMode = false;
   renderCitySidebar();
 });
@@ -1373,25 +1717,66 @@ function mapLoop(ts) {
   drawMap(ts);
 }
 
+function triggerSeasonalEvent() {
+  const myCities = Object.values(campaign.cities).filter(c => c.owner === campaign.playerFaction);
+  if (!myCities.length) return;
+  const target = myCities[Math.floor(Math.random() * myCities.length)];
+  const r = Math.random();
+  if (r < 0.30) {
+    myCities.forEach(c => { c.gold = Math.min(c.maxGold, c.gold + 45); c.pop = Math.min(c.maxPop, c.pop + 8); });
+    addMapLog(`【天时·丰年】风调雨顺，五谷丰登！我方各城金钱+45、预备兵+8。`);
+    showToast('🌾 丰收之年！我方各城钱粮齐增');
+  } else if (r < 0.58) {
+    target.gold = Math.min(target.maxGold, target.gold + 90);
+    target.commerce = Math.min(200, (target.commerce || 80) + 5);
+    addMapLog(`【商旅云集】${target.name}商贾往来络绎不绝，库银+90、商业+5。`);
+    showToast(`💰 ${target.name} 商旅云集，库银 +90`);
+  } else if (r < 0.82) {
+    target.pop = Math.min(target.maxPop, target.pop + 22);
+    addMapLog(`【义民投军】${target.name}百姓感念仁政踊跃从军，预备兵+22。`);
+    showToast(`🛡️ ${target.name} 义民投军，预备兵 +22`);
+  } else {
+    target.gold = Math.max(0, target.gold - 55);
+    addMapLog(`【天灾·蝗旱】${target.name}遭遇旱蝗，开仓赈灾耗银55金。`);
+    showToast(`⚠️ ${target.name} 遭遇旱蝗，开仓赈灾 -55 金`);
+  }
+}
+
 function updateCampaignSim(dt) {
-  campaign.dayAcc += dt * 2.2;
+  campaign.dayAcc += dt * 1.6; // 更从容的战略节奏
   if (campaign.dayAcc >= 1) {
     const days = Math.floor(campaign.dayAcc);
     campaign.dayAcc -= days;
     campaign.day += days;
     if (campaign.day > 30) {
       campaign.day = 1; campaign.month++;
+      if (campaign.month > 12) { campaign.month = 1; campaign.year++; }
+
       Object.values(campaign.cities).forEach(c => {
-        c.gold = Math.min(9999, c.gold + 90 + Math.floor(c.def * 0.4));
-        c.pop = Math.min(500, c.pop + 18);
+        const flow = getCityMonthlyFlow(c);
+        c.gold = Math.max(0, Math.min(c.maxGold, c.gold + flow.net));
+        if (c.gold >= 20) {
+          const popGain = c.maxPop >= 200 ? 7 : 5;
+          c.pop = Math.min(c.maxPop, c.pop + popGain);
+        }
+        // Prisoners lose loyalty over time in captivity (faster if their faction fell)
+        c.prisoners.forEach(pid => {
+          const pg = campaign.generals[pid];
+          if (!pg) return;
+          const alive = Object.values(campaign.cities).some(x => x.owner === (pg.origFaction || pg.faction));
+          pg.loyalty = Math.max(10, pg.loyalty - (alive ? 3 : 7));
+        });
       });
       Object.values(campaign.generals).forEach(g => {
         if (g.status === 'city') {
-          g.hp = Math.min(g.maxHp, g.hp + 18);
-          g.mp = Math.min(g.maxMp, g.mp + 22);
+          g.hp = Math.min(g.maxHp, g.hp + 10);
+          g.mp = Math.min(g.maxMp, g.mp + 12);
         }
       });
-      if (campaign.month > 12) { campaign.month = 1; campaign.year++; }
+
+      if ([1, 4, 7, 10].includes(campaign.month) && Math.random() < 0.45) {
+        triggerSeasonalEvent();
+      }
       renderCitySidebar();
       aiStrategicTick();
     }
@@ -1400,7 +1785,7 @@ function updateCampaignSim(dt) {
 
   for (let i = campaign.armies.length - 1; i >= 0; i--) {
     const a = campaign.armies[i];
-    a.progress += dt * 0.25;
+    a.progress += dt * 0.24;
     if (a.progress >= 1) {
       campaign.armies.splice(i, 1);
       handleArmyArrival(a);
@@ -1412,23 +1797,23 @@ function updateCampaignSim(dt) {
 function aiStrategicTick() {
   const aiFactions = Object.keys(FACTIONS).filter(f => f !== campaign.playerFaction);
   aiFactions.forEach(fid => {
-    if (Math.random() > 0.32) return;
+    if (Math.random() > 0.28) return;
     const myCities = Object.values(campaign.cities).filter(c => c.owner === fid);
     if (!myCities.length) return;
     const c = myCities[Math.floor(Math.random() * myCities.length)];
-    const gens = getCityGarrison(c.id).filter(g => g.hp > g.maxHp * 0.6);
+    const gens = getCityGarrison(c.id).filter(g => g.hp > g.maxHp * 0.65);
     if (!gens.length) return;
-    // AI dispatches 1 to 3 generals (leaving at least 1 behind if possible)
     const sendCnt = Math.min(3, Math.max(1, gens.length - 1));
+    if (c.gold < sendCnt * 30 + 40) return; // AI also respects marching supply cost
     const squad = gens.slice(0, sendCnt);
     squad.forEach(g => {
-      if (g.soldiers < 30 && c.pop > 15) {
-        const add = Math.min(g.maxSoldiers - g.soldiers, Math.floor(c.pop));
+      if (g.soldiers < 28 && c.pop > 12) {
+        const add = Math.min(12, g.maxSoldiers - g.soldiers, Math.floor(c.pop));
         g.soldiers += add; c.pop -= add;
       }
     });
     const enemyTargets = c.links.map(id => campaign.cities[id]).filter(tc => tc.owner !== fid);
-    if (enemyTargets.length && Math.random() < 0.5) {
+    if (enemyTargets.length && Math.random() < 0.48) {
       const target = enemyTargets[Math.floor(Math.random() * enemyTargets.length)];
       dispatchArmy(squad.map(g => g.id), c.id, target.id);
     }
@@ -1516,16 +1901,24 @@ function openSiegeSelectionModal() {
   const nextEnemyId = siege.enemyRoster[0];
   const nextEnemy = campaign.generals[nextEnemyId];
 
+  // Determine squad strategist (highest INT in player's remaining roster)
+  const strategist = siege.playerRoster.map(id => campaign.generals[id]).sort((a, b) => b.int - a.int)[0];
+  const unlockedTactics = getUnlockedTactics(strategist ? strategist.int : 60);
+  if (!siege.selectedTactic || !unlockedTactics.some(t => t.id === siege.selectedTactic)) {
+    siege.selectedTactic = unlockedTactics[unlockedTactics.length - 1].id;
+  }
+
   const pCards = siege.playerRoster.map(gid => {
     const g = campaign.generals[gid];
     const sel = gid === siege.selectedPlayerGenId ? 'selected' : '';
+    const rank = getGeneralRank(g.level);
     return `
       <div class="gen-card ${sel}" onclick="siege.selectedPlayerGenId='${gid}';openSiegeSelectionModal()">
         <img src="${PORTRAITS[g.id]}" alt="${g.name}" />
         <div class="gen-card-body">
           <div class="gen-card-top">
             <span class="gen-card-name">${sel ? '⚔️ ' : ''}${g.name}</span>
-            <span class="gen-card-lv">Lv.${g.level} ${TROOP_TYPES[g.troop].name}</span>
+            <span class="gen-card-lv">Lv.${g.level} ${rank.title} · ${TROOP_TYPES[g.troop].name}</span>
           </div>
           <div class="gen-card-meta">武${g.str} 智${g.int} · 体力${Math.ceil(g.hp)}/${g.maxHp} · 兵${g.soldiers}</div>
         </div>
@@ -1550,31 +1943,50 @@ function openSiegeSelectionModal() {
   }).join('');
 
   const curP = campaign.generals[siege.selectedPlayerGenId];
+  const pTroop = TROOP_TYPES[curP.troop];
+  const eTroop = TROOP_TYPES[nextEnemy.troop];
+  let counterBadge = `<span style="color:var(--text-muted)">兵种均势</span>`;
+  if (pTroop.counters === eTroop.id) counterBadge = `<span style="color:#5effb0;font-weight:bold;">🔺 ${pTroop.name}克制${eTroop.name}(伤害+38%)</span>`;
+  else if (eTroop.counters === pTroop.id) counterBadge = `<span style="color:#ff7b6b;font-weight:bold;">🔻 被${eTroop.name}克制(建议换兵种)</span>`;
+
   const troopOpts = Object.values(TROOP_TYPES).map(t => `<option value="${t.id}" ${curP.troop===t.id?'selected':''}>${t.name}</option>`).join('');
-  const formOpts = Object.values(FORMATIONS).map(f => `<option value="${f.id}" ${curP.formation===f.id?'selected':''}>${f.name}</option>`).join('');
+  const formOpts = Object.values(FORMATIONS).map(f => `<option value="${f.id}" ${curP.formation===f.id?'selected':''}>${f.name} (${f.desc})</option>`).join('');
+  const tacticPills = unlockedTactics.map(t => `
+    <div class="tactic-pill ${siege.selectedTactic===t.id?'selected':''}" onclick="siege.selectedTactic='${t.id}';openSiegeSelectionModal()">
+      <b>📜 ${t.name}</b><span>${t.desc}</span>
+    </div>
+  `).join('');
 
   openModal(`
     <div class="modal-title">
       <span>⚔️ ${city.name}${siege.playerIsAttacker ? '攻城战' : '守城战'} · 第 ${siege.round} 阵（阵前点将）</span>
     </div>
-    <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;">
-      必须击败敌方全部 <b>${siege.enemyRoster.length}</b> 名剩余守将才能彻底拿下城池！敌方已败 ${siege.enemyDefeated.length} 将，我方剩余 ${siege.playerRoster.length} 将。
+    <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:8px;">
+      击败敌方全部 <b>${siege.enemyRoster.length}</b> 名守将即可破城！
+      ${city.def >= 100 ? ` · <span style="color:#f0cf7b">🏰 ${city.name}城防 ${Math.floor(city.def)}（守方享有减伤与箭楼齐射加护）</span>` : ''}
     </div>
     <div class="skirmish-cols">
       <div>
         <div style="font-family:var(--font-serif);font-size:15px;color:#7df2a4;margin-bottom:6px;">我方待命武将（点击选出战主将）</div>
-        <div style="max-height:255px;overflow-y:auto;">${pCards}</div>
+        <div style="max-height:210px;overflow-y:auto;">${pCards}</div>
         <div class="select-row" style="margin-top:6px;">
-          出战调整 · 兵种:<select onchange="campaign.generals['${curP.id}'].troop=this.value;openSiegeSelectionModal()">${troopOpts}</select>
-          阵型:<select onchange="campaign.generals['${curP.id}'].formation=this.value;openSiegeSelectionModal()">${formOpts}</select>
+          兵种:<select onchange="campaign.generals['${curP.id}'].troop=this.value;openSiegeSelectionModal()">${troopOpts}</select>
+          ${counterBadge}
+        </div>
+        <div class="select-row">
+          阵型:<select onchange="campaign.generals['${curP.id}'].formation=this.value;openSiegeSelectionModal()" style="flex:1;">${formOpts}</select>
         </div>
       </div>
       <div>
-        <div style="font-family:var(--font-serif);font-size:15px;color:#ff8a75;margin-bottom:6px;">敌方剩余武将（本阵将迎战：${nextEnemy.name}）</div>
-        <div style="max-height:285px;overflow-y:auto;">${eCards}</div>
+        <div style="font-family:var(--font-serif);font-size:15px;color:#ff8a75;margin-bottom:6px;">敌方剩余武将（本阵迎战：${nextEnemy.name} · ${eTroop.name}）</div>
+        <div style="max-height:245px;overflow-y:auto;">${eCards}</div>
       </div>
     </div>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;">
+    <div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(184,139,59,0.3);">
+      <div style="font-size:12.5px;color:var(--gold);">📜 军师技（本阵军师：<b>${strategist.name}</b> · 智力 ${strategist.int}）— 择一发动：</div>
+      <div class="tactic-pick-grid">${tacticPills}</div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
       <button onclick="retreatWholeSiege()">↩️ 全军撤退</button>
       <button class="primary" style="padding:10px 28px;font-size:15px;" onclick="launchSiegeRound()">⚔️ 派【${curP.name}】出阵迎敌！</button>
     </div>
@@ -1588,11 +2000,14 @@ function launchSiegeRound() {
   const eId = siege.enemyRoster[0];
   const pG = campaign.generals[pId];
   const eG = campaign.generals[eId];
+  const city = campaign.cities[siege.cityId];
   startBattle({
     mode: 'campaign',
     cityId: siege.cityId,
     fromCityId: siege.fromCityId,
     playerIsAttacker: siege.playerIsAttacker,
+    cityDef: city ? city.def : 0,
+    playerTactic: siege.selectedTactic || 'steady',
     playerGenId: pId,
     enemyGenId: eId,
     playerFormation: pG.formation || 'square',
@@ -1763,6 +2178,10 @@ function drawMap(ts) {
   ctx.textAlign = 'center';
   REGION_LABELS.forEach(([txt, rx, ry]) => ctx.fillText(txt, rx * WORLD_W, ry * WORLD_H));
 
+  const marchFrom = (marchMode && selectedCityId) ? campaign.cities[selectedCityId] : null;
+  const marchTargets = marchFrom ? new Set(marchFrom.links) : null;
+  const pulse = 0.5 + 0.5 * Math.sin(ts * 0.008);
+
   const drawn = new Set();
   Object.values(campaign.cities).forEach(c => {
     c.links.forEach(tid => {
@@ -1770,23 +2189,39 @@ function drawMap(ts) {
       if (drawn.has(key)) return;
       drawn.add(key);
       const tc = campaign.cities[tid];
+      const isMarchRoute = marchFrom && ((c.id === marchFrom.id && marchTargets.has(tid)) || (tid === marchFrom.id && marchTargets.has(c.id)));
       ctx.beginPath();
-      ctx.setLineDash([7, 5]);
-      ctx.strokeStyle = 'rgba(220, 185, 115, 0.38)';
-      ctx.lineWidth = 2;
+      ctx.setLineDash(isMarchRoute ? [10, 6] : [7, 5]);
+      if (isMarchRoute) {
+        ctx.lineDashOffset = -(ts * 0.03);
+        ctx.strokeStyle = `rgba(94, 255, 176, ${0.65 + pulse * 0.35})`;
+        ctx.lineWidth = 4;
+      } else {
+        ctx.strokeStyle = 'rgba(220, 185, 115, 0.38)';
+        ctx.lineWidth = 2;
+      }
       ctx.moveTo(c.x * WORLD_W, c.y * WORLD_H);
       ctx.lineTo(tc.x * WORLD_W, tc.y * WORLD_H);
       ctx.stroke();
     });
   });
   ctx.setLineDash([]);
+  ctx.lineDashOffset = 0;
 
   Object.values(campaign.cities).forEach(c => {
     const cx = c.x * WORLD_W, cy = c.y * WORLD_H;
     const fac = FACTIONS[c.owner];
     const isSel = c.id === selectedCityId;
+    const isTarget = marchTargets && marchTargets.has(c.id);
 
-    if (isSel) {
+    if (isTarget) {
+      const isFriend = c.owner === campaign.playerFaction;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 27 + pulse * 5, 0, Math.PI * 2);
+      ctx.strokeStyle = isFriend ? `rgba(94, 255, 176, ${0.7 + pulse * 0.3})` : `rgba(255, 175, 65, ${0.75 + pulse * 0.25})`;
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+    } else if (isSel) {
       ctx.beginPath();
       ctx.arc(cx, cy, 24, 0, Math.PI * 2);
       ctx.strokeStyle = '#ffe285'; ctx.lineWidth = 3; ctx.stroke();
@@ -1927,6 +2362,8 @@ function makeFighter(genData, side, troopId, formationId, soldiersCount) {
     mp: Math.min(genData.maxMp, (genData.mp ?? 45)), maxMp: genData.maxMp,
     troop, formation: formationId || 'square',
     skills: genData.skills.map(id => SKILLS[id]),
+    skillCds: [0, 0], globalSkillCd: 0,
+    atkMult: 1, defMult: 1, soldierHpMult: 1, soldierAtkMult: 1,
     x: isLeft ? 130 : BW - 130, y: (LANE_TOP + LANE_BOT) / 2,
     facing: isLeft ? 1 : -1, atkCd: 0, hitFlash: 0, animPhase: 0,
     order: 'charge', genCharge: false, maxSoldiers: soldiersCount, kills: 0
@@ -1938,6 +2375,7 @@ function spawnSoldiers(fighter, count, isReinforcement=false) {
   const isLeft = fighter.side === 'player';
   const baseX = isReinforcement ? (isLeft ? 30 : BW - 30) : (isLeft ? 230 : BW - 230);
   const cols = 5, rows = Math.ceil(count / cols);
+  const sHp = Math.round(fighter.troop.hp * (fighter.soldierHpMult || 1));
   for (let i = 0; i < count; i++) {
     const col = Math.floor(i / rows), row = i % rows;
     let ox = col * 24;
@@ -1948,7 +2386,7 @@ function spawnSoldiers(fighter, count, isReinforcement=false) {
     const sy = Math.max(LANE_TOP + 10, Math.min(LANE_BOT - 10, (LANE_TOP + LANE_BOT) / 2 + oy + (Math.random()-0.5)*10));
     arr.push({
       side: fighter.side, troop: fighter.troop, x: sx, y: sy,
-      hp: fighter.troop.hp, maxHp: fighter.troop.hp,
+      hp: sHp, maxHp: sHp,
       atkCd: Math.random() * 0.4, phase: Math.random() * 6.28, alive: true, hitFlash: 0, knockVx: 0
     });
   }
@@ -1966,13 +2404,43 @@ function startBattle(cfg) {
   const eGen = makeFighter(eSrc, 'enemy', cfg.enemyTroop || eSrc.troop, cfg.enemyFormation, eCount);
   if (cfg.mode === 'skirmish') { pGen.mp = 45; eGen.mp = 35; }
 
+  // Apply Strategist Tactic (军师技)
+  const tacId = cfg.playerTactic || (cfg.mode === 'skirmish' ? getUnlockedTactics(pGen.int).slice(-1)[0]?.id : 'steady');
+  const tacObj = STRATEGIST_TACTICS.find(t => t.id === tacId) || STRATEGIST_TACTICS[0];
+  if (tacId === 'steady')  pGen.soldierHpMult = 1.14;
+  if (tacId === 'boost')   pGen.soldierAtkMult = 1.15;
+  if (tacId === 'morale')  pGen.mp = Math.min(pGen.maxMp, pGen.mp + 20);
+  if (tacId === 'discord') { eGen.mp = Math.max(0, eGen.mp - 20); eGen.atkMult = 0.90; }
+
+  // Apply City Defense Bonus (守城城防加护)
+  const cityDef = cfg.cityDef || 0;
+  const defSide = (cfg.mode === 'campaign' && cityDef > 0) ? (cfg.playerIsAttacker ? 'enemy' : 'player') : null;
+  if (defSide) {
+    const dGen = defSide === 'player' ? pGen : eGen;
+    dGen.defMult = Math.max(0.82, 1 - cityDef * 0.0008); // 最高 18% 守城减伤
+  }
+
   battle = {
     cfg, pGen, eGen,
+    tacticId: tacId,
+    recoverTimer: 5.0,
+    ambushDone: false,
+    defSide, cityDef,
+    towerTimer: (defSide && cityDef >= 100) ? 10.0 : 999,
     soldiers: [...spawnSoldiers(pGen, pCount), ...spawnSoldiers(eGen, eCount)],
     projectiles: [], effects: [], floats: [],
-    timer: 99, speed: 1, finished: false, shake: 0, cutinTimer: 0, aiSkillCd: 4.5,
+    timer: 99, elapsed: 0, speed: 1, finished: false, shake: 0, cutinTimer: 0, aiSkillCd: 5.0,
     clouds: Array.from({length: 5}, (_,i) => ({ x: i*240 + Math.random()*80, y: 26 + Math.random()*42, s: 0.7 + Math.random()*0.6 }))
   };
+
+  // Show Battle Tactic & Counter Banner
+  const banner = document.getElementById('battle-tactic-banner');
+  const parts = [`📜 军师技：${tacObj.name}`];
+  if (pGen.troop.counters === eGen.troop.id) parts.push(`🔺 ${pGen.troop.name}克制${eGen.troop.name}`);
+  else if (eGen.troop.counters === pGen.troop.id) parts.push(`🔻 被${eGen.troop.name}克制`);
+  if (defSide && cityDef >= 100) parts.push(`🏰 ${defSide==='player'?'我方':'敌方'}城防箭楼加护`);
+  banner.textContent = parts.join('  ·  ');
+  banner.classList.remove('hidden');
 
   document.getElementById('hud-p-img').src = PORTRAITS[pGen.id];
   document.getElementById('hud-e-img').src = PORTRAITS[eGen.id];
@@ -2005,23 +2473,47 @@ function toggleGenCharge() {
 }
 function updateSkillButtons() {
   if (!battle) return;
-  battle.pGen.skills.forEach((sk, idx) => {
+  const p = battle.pGen;
+  p.skills.forEach((sk, idx) => {
     const btn = document.getElementById('btn-skill-' + (idx + 1));
+    const cd = p.skillCds[idx] || 0;
+    const gcd = p.globalSkillCd || 0;
+    const wait = Math.max(cd, gcd);
+    const maxWait = cd >= gcd ? (sk.cd || 12) : GLOBAL_SKILL_CD;
+    const costEl = btn.querySelector('.sk-cost');
+    const barEl = btn.querySelector('.sk-cd-bar');
+
     btn.querySelector('.sk-name').textContent = sk.name;
-    btn.querySelector('.sk-cost').textContent = `${sk.cost} MP`;
     btn.querySelector('.sk-desc').textContent = `[${idx+1}] ${sk.desc}`;
-    btn.disabled = battle.finished || battle.pGen.mp < sk.cost || battle.cutinTimer > 0;
+    if (wait > 0.05) {
+      costEl.textContent = cd >= gcd ? `⏳ 冷却 ${cd.toFixed(1)}s` : `⏳ 蓄气 ${gcd.toFixed(1)}s`;
+      costEl.classList.add('on-cd');
+      if (barEl) barEl.style.width = `${Math.min(100, (wait / maxWait) * 100)}%`;
+    } else {
+      costEl.textContent = `${sk.cost} MP`;
+      costEl.classList.remove('on-cd');
+      if (barEl) barEl.style.width = '0%';
+    }
+    btn.disabled = battle.finished || p.mp < sk.cost || battle.cutinTimer > 0 || wait > 0;
   });
 }
 function castPlayerSkill(idx) {
   if (!battle || battle.finished || battle.cutinTimer > 0) return;
-  const sk = battle.pGen.skills[idx];
-  if (!sk || battle.pGen.mp < sk.cost) return;
-  triggerSkill(battle.pGen, battle.eGen, sk);
+  const p = battle.pGen;
+  const sk = p.skills[idx];
+  if (!sk || p.mp < sk.cost) return;
+  if ((p.skillCds[idx] || 0) > 0 || (p.globalSkillCd || 0) > 0) return;
+  triggerSkill(p, battle.eGen, sk, idx);
 }
 
-function triggerSkill(caster, target, sk) {
+function triggerSkill(caster, target, sk, skIdx = -1) {
   caster.mp = Math.max(0, caster.mp - sk.cost);
+  if (skIdx >= 0) caster.skillCds[skIdx] = sk.cd || 12;
+  else {
+    const found = caster.skills.indexOf(sk);
+    if (found >= 0) caster.skillCds[found] = sk.cd || 12;
+  }
+  caster.globalSkillCd = GLOBAL_SKILL_CD;
   battle.cutinTimer = 0.88;
   battle.shake = 14;
   SFX.skill();
@@ -2037,7 +2529,7 @@ function triggerSkill(caster, target, sk) {
   triggerSkill._t = setTimeout(() => el.classList.add('hidden'), 950);
 
   const dir = caster.side === 'player' ? 1 : -1;
-  const intBonus = 1 + (caster.int - 60) * 0.006;
+  const intBonus = (1 + (caster.int - 60) * 0.006) * (caster.atkMult || 1);
 
   if (sk.type === 'wave') {
     battle.effects.push({ type: 'wave', side: caster.side, x: caster.x, y: (LANE_TOP+LANE_BOT)/2, vx: dir * 560, color: sk.color, dmg: sk.dmg * intBonus, life: 1.9, hitSet: new Set() });
@@ -2098,7 +2590,7 @@ function triggerSkill(caster, target, sk) {
 
 function spawnFloat(x, y, text, color) { battle.floats.push({ x, y, text, color, life: 0.95 }); }
 function damageGeneral(gen, amount) {
-  const dmg = Math.max(1, Math.round(amount));
+  const dmg = Math.max(1, Math.round(amount * (gen.defMult || 1)));
   gen.hp = Math.max(0, gen.hp - dmg);
   gen.hitFlash = 0.2;
   spawnFloat(gen.x, gen.y - 48, `-${dmg}`, '#ff6955');
@@ -2122,19 +2614,62 @@ function battleLoop(ts) {
 function updateBattle(dt) {
   const { pGen, eGen, soldiers, projectiles, effects, floats } = battle;
   battle.timer = Math.max(0, battle.timer - dt);
+  battle.elapsed += dt;
   if (battle.shake > 0) battle.shake = Math.max(0, battle.shake - dt * 28);
 
-  pGen.mp = Math.min(pGen.maxMp, pGen.mp + dt * (4.5 + pGen.int * 0.04));
-  eGen.mp = Math.min(eGen.maxMp, eGen.mp + dt * (4.2 + eGen.int * 0.04));
+  // Moderated MP regeneration & skill cooldown ticks
+  pGen.mp = Math.min(pGen.maxMp, pGen.mp + dt * (2.8 + pGen.int * 0.03));
+  eGen.mp = Math.min(eGen.maxMp, eGen.mp + dt * (2.6 + eGen.int * 0.03));
+  [pGen, eGen].forEach(g => {
+    g.globalSkillCd = Math.max(0, (g.globalSkillCd || 0) - dt);
+    g.skillCds = g.skillCds.map(v => Math.max(0, v - dt));
+  });
+
+  // Strategist Tactic periodic / timed triggers
+  if (battle.tacticId === 'recover') {
+    battle.recoverTimer -= dt;
+    if (battle.recoverTimer <= 0) {
+      battle.recoverTimer = 5.0;
+      const h = Math.max(4, Math.round(pGen.maxHp * 0.04));
+      pGen.hp = Math.min(pGen.maxHp, pGen.hp + h);
+      spawnFloat(pGen.x, pGen.y - 62, `军师回春 +${h}`, '#6ef5a4');
+    }
+  }
+  if (battle.tacticId === 'ambush' && !battle.ambushDone && battle.elapsed >= 10.0) {
+    battle.ambushDone = true;
+    battle.soldiers.push(...spawnSoldiers(pGen, 8, true));
+    spawnFloat(pGen.x, pGen.y - 72, '📜 十面埋伏！奇兵 +8', '#ffe285');
+    SFX.drum();
+  }
+
+  // City Defense Arrow Tower Volley (守城箭楼齐射)
+  if (battle.defSide && battle.cityDef >= 100) {
+    battle.towerTimer -= dt;
+    if (battle.towerTimer <= 0) {
+      battle.towerTimer = 12.0;
+      const atkSide = battle.defSide === 'player' ? 'enemy' : 'player';
+      const targets = soldiers.filter(s => s.alive && s.side === atkSide);
+      const fromX = battle.defSide === 'player' ? 35 : BW - 35;
+      const volleyCnt = Math.min(6, targets.length);
+      if (volleyCnt > 0) {
+        SFX.bow();
+        spawnFloat(fromX + (battle.defSide==='player'?70:-70), LANE_TOP - 15, '🏰 城防箭楼齐射！', '#ffd866');
+        for (let i = 0; i < volleyCnt; i++) {
+          const t = targets[Math.floor(Math.random() * targets.length)];
+          projectiles.push({ side: battle.defSide, x: fromX, y: LANE_TOP - 25, sx: fromX, sy: LANE_TOP - 25, tx: t.x, ty: t.y - 10, t: 0, dur: 0.45 + i * 0.04, dmg: 14, target: t });
+        }
+      }
+    }
+  }
 
   const eAlive = soldiers.filter(s => s.alive && s.side === 'enemy').length;
   eGen.genCharge = eAlive < 14 || eGen.hp > pGen.hp * 1.15;
   battle.aiSkillCd -= dt;
-  if (battle.aiSkillCd <= 0) {
-    const ready = eGen.skills.filter(s => eGen.mp >= s.cost);
-    if (ready.length && Math.random() < 0.65) {
-      triggerSkill(eGen, pGen, ready[0]);
-      battle.aiSkillCd = 6.5 + Math.random() * 3.5;
+  if (battle.aiSkillCd <= 0 && eGen.globalSkillCd <= 0) {
+    const readyIdx = eGen.skills.findIndex((s, i) => eGen.mp >= s.cost && (eGen.skillCds[i] || 0) <= 0);
+    if (readyIdx >= 0 && Math.random() < 0.65) {
+      triggerSkill(eGen, pGen, eGen.skills[readyIdx], readyIdx);
+      battle.aiSkillCd = 7.0 + Math.random() * 4.0;
     } else { battle.aiSkillCd = 1.5; }
   }
 
@@ -2162,9 +2697,9 @@ function updateBattle(dt) {
           gen.animPhase += dt * 11;
         } else if (gen.atkCd <= 0) {
           gen.atkCd = 0.65; SFX.clash();
-          if (target === oppGen) damageGeneral(oppGen, 10 + gen.str * 0.14 + Math.random() * 6);
+          if (target === oppGen) damageGeneral(oppGen, (10 + gen.str * 0.14 + Math.random() * 6) * (gen.atkMult || 1));
           else {
-            target.hp -= 20 + gen.str * 0.25; target.hitFlash = 0.15; target.knockVx = gen.facing * 95;
+            target.hp -= (20 + gen.str * 0.25) * (gen.atkMult || 1); target.hitFlash = 0.15; target.knockVx = gen.facing * 95;
             if (target.hp <= 0) { target.alive = false; gen.kills++; }
           }
         }
@@ -2176,7 +2711,7 @@ function updateBattle(dt) {
       for (const s of soldiers) {
         if (!s.alive || s.side === gen.side) continue;
         if (Math.hypot(s.x - gen.x, s.y - gen.y) < 42 && gen.atkCd <= 0) {
-          gen.atkCd = 0.7; s.hp -= 24 + gen.str * 0.2; s.knockVx = gen.facing * 110;
+          gen.atkCd = 0.7; s.hp -= (24 + gen.str * 0.2) * (gen.atkMult || 1); s.knockVx = gen.facing * 110;
           if (s.hp <= 0) { s.alive = false; gen.kills++; }
           SFX.clash(); break;
         }
@@ -2193,9 +2728,10 @@ function updateBattle(dt) {
     s.atkCd = Math.max(0, s.atkCd - dt);
     s.hitFlash = Math.max(0, s.hitFlash - dt);
     if (Math.abs(s.knockVx) > 2) { s.x += s.knockVx * dt; s.knockVx *= Math.pow(0.08, dt); }
+    const moveSpd = s.troop.spd * (myGen.formation === 'wedge' ? 1.12 : 1.0);
     if (myGen.order === 'retreat') {
       const tx = s.side === 'player' ? 170 : BW - 170;
-      if (Math.abs(tx - s.x) > 18) { s.x += Math.sign(tx - s.x) * s.troop.spd * dt; s.phase += dt * 9; }
+      if (Math.abs(tx - s.x) > 18) { s.x += Math.sign(tx - s.x) * moveSpd * dt; s.phase += dt * 9; }
       continue;
     }
     let target = null, bestD = 9999;
@@ -2207,13 +2743,19 @@ function updateBattle(dt) {
     const dOpp = Math.hypot(oppGen.x - s.x, oppGen.y - s.y);
     if (dOpp < bestD) { bestD = dOpp; target = oppGen; }
 
+    const effRange = (s.troop.id === 'archer' && myGen.formation === 'goose') ? s.troop.range * 1.12 : s.troop.range;
     if (target) {
-      if (bestD <= s.troop.range) {
+      if (bestD <= effRange) {
         if (s.atkCd <= 0) {
-          s.atkCd = s.troop.id === 'archer' ? 1.15 : 0.72;
-          let atk = s.troop.atk;
+          s.atkCd = s.troop.id === 'archer' ? (myGen.formation === 'goose' ? 0.94 : 1.15) : 0.72;
+          let atk = s.troop.atk * (myGen.soldierAtkMult || 1);
           if (myGen.formation === 'wedge') atk *= 1.15;
           if (target.troop && s.troop.counters === target.troop.id) atk *= 1.38;
+          // Target defensive bonuses (Square formation -15% dmg & City defense bonus)
+          if (target !== oppGen) {
+            if (oppGen.formation === 'square') atk *= 0.85;
+            atk *= (oppGen.defMult || 1);
+          }
           if (s.troop.id === 'archer') {
             SFX.bow();
             projectiles.push({ side: s.side, x: s.x, y: s.y - 12, sx: s.x, sy: s.y - 12, tx: target.x, ty: target.y - 10, t: 0, dur: Math.max(0.28, bestD / 360), dmg: atk, target });
@@ -2225,8 +2767,8 @@ function updateBattle(dt) {
         }
       } else if (myGen.order === 'charge') {
         const ang = Math.atan2(target.y - s.y, target.x - s.x);
-        s.x += Math.cos(ang) * s.troop.spd * dt;
-        s.y += Math.sin(ang) * s.troop.spd * 0.72 * dt;
+        s.x += Math.cos(ang) * moveSpd * dt;
+        s.y += Math.sin(ang) * moveSpd * 0.72 * dt;
         s.phase += dt * 10;
       }
     }
@@ -2255,12 +2797,13 @@ function updateBattle(dt) {
     ef.life -= dt;
     const oppGen = ef.side === 'player' ? eGen : pGen;
     const myGen = ef.side === 'player' ? pGen : eGen;
+    const skillDefMult = (oppGen.formation === 'goose' ? 0.88 : 1.0) * (oppGen.defMult || 1);
     const hitArea = (cx, cy, rad, dmg, hitSet) => {
       for (const s of soldiers) {
         if (!s.alive || s.side === ef.side || (hitSet && hitSet.has(s))) continue;
         if (Math.hypot(s.x - cx, s.y - cy) <= rad) {
           if (hitSet) hitSet.add(s);
-          s.hp -= dmg; s.hitFlash = 0.2; s.knockVx = (ef.side === 'player' ? 1 : -1) * 120;
+          s.hp -= dmg * skillDefMult; s.hitFlash = 0.2; s.knockVx = (ef.side === 'player' ? 1 : -1) * 120;
           if (s.hp <= 0) { s.alive = false; myGen.kills++; }
         }
       }
@@ -2307,8 +2850,8 @@ function updateBattleHud() {
   const { pGen, eGen, soldiers } = battle;
   const pAlive = soldiers.filter(s => s.alive && s.side === 'player').length;
   const eAlive = soldiers.filter(s => s.alive && s.side === 'enemy').length;
-  document.getElementById('hud-p-sub').textContent = `Lv.${pGen.level} ${pGen.troop.name} · 兵力 ${pAlive}`;
-  document.getElementById('hud-e-sub').textContent = `Lv.${eGen.level} ${eGen.troop.name} · 兵力 ${eAlive}`;
+  document.getElementById('hud-p-sub').textContent = `Lv.${pGen.level} ${pGen.troop.name} · ${FORMATIONS[pGen.formation]?.name || ''} · 兵力 ${pAlive}`;
+  document.getElementById('hud-e-sub').textContent = `Lv.${eGen.level} ${eGen.troop.name} · ${FORMATIONS[eGen.formation]?.name || ''} · 兵力 ${eAlive}`;
   document.getElementById('hud-p-hp').style.width = `${(pGen.hp / pGen.maxHp) * 100}%`;
   document.getElementById('hud-p-mp').style.width = `${(pGen.mp / pGen.maxMp) * 100}%`;
   document.getElementById('hud-p-hp-txt').textContent = `${Math.ceil(pGen.hp)}/${pGen.maxHp}`;
@@ -2527,8 +3070,12 @@ function endBattle(result) {
     if (isWin) {
       cgP.exp += 60;
       if (cgP.exp >= 100) {
+        const oldRank = getGeneralRank(cgP.level);
         cgP.exp -= 100; cgP.level++; cgP.maxHp += 12; cgP.maxMp += 8; cgP.str = Math.min(100, cgP.str + 1);
-        extraMsg += `<div>✨ <b>${cgP.name} 升级至 Lv.${cgP.level}！</b></div>`;
+        const newRank = getGeneralRank(cgP.level);
+        cgP.maxSoldiers = Math.max(cgP.maxSoldiers, newRank.maxSoldiers);
+        const promo = newRank.title !== oldRank.title ? `，敕封【${newRank.title}】（带兵上限提升至 ${cgP.maxSoldiers}）` : '';
+        extraMsg += `<div>✨ <b>${cgP.name} 升级至 Lv.${cgP.level}${promo}！</b></div>`;
       }
       // Remove defeated enemy general from active roster
       siege.enemyRoster = siege.enemyRoster.filter(id => id !== cgE.id);
@@ -2585,6 +3132,12 @@ function endBattle(result) {
 }
 
 window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && marchMode && !document.getElementById('screen-map').classList.contains('hidden')) {
+    marchMode = false;
+    renderCitySidebar();
+    showToast('已取消出征');
+    return;
+  }
   if (!battle || battle.finished || document.getElementById('screen-battle').classList.contains('hidden')) return;
   const k = e.key.toLowerCase();
   if (k === 'q') setPlayerOrder('charge');
