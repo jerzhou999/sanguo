@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>个人云文件柜</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --success: #059669;
+      --radius: 12px;
+      --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+      padding: 24px 16px;
+    }
+
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .title-group h1 {
+      font-size: 22px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .title-group p {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .repo-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #eff6ff;
+      color: var(--primary);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #374151;
+    }
+
+    .field input,
+    .field textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      font-family: inherit;
+    }
+
+    .field input:focus,
+    .field textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+      margin: 10px 0 16px;
+      user-select: none;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 16px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-decoration: none;
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .btn-outline {
+      background: #fff;
+      border-color: var(--border);
+      color: var(--text);
+    }
+
+    .btn-outline:hover:not(:disabled) {
+      background: #f9fafb;
+      border-color: #d1d5db;
+    }
+
+    .btn-danger {
+      background: #fef2f2;
+      color: var(--danger);
+      border-color: #fecaca;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--danger);
+      color: #fff;
+      border-color: var(--danger);
+    }
+
+    .btn-sm {
+      padding: 6px 11px;
+      font-size: 13px;
+    }
+
+    .link-btn {
+      background: none;
+      border: none;
+      color: var(--primary);
+      font-size: 13px;
+      cursor: pointer;
+      padding: 4px 0;
+      text-decoration: underline;
+    }
+
+    .dropzone {
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 32px 20px;
+      text-align: center;
+      background: #f8fafc;
+      transition: all 0.18s;
+      cursor: pointer;
+    }
+
+    .dropzone.dragover {
+      border-color: var(--primary);
+      background: #eff6ff;
+    }
+
+    .dropzone-icon {
+      font-size: 32px;
+      margin-bottom: 8px;
+    }
+
+    .dropzone-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .dropzone-sub {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .search-input {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      width: 240px;
+      max-width: 100%;
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: var(--primary);
+    }
+
+    .file-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .file-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+      transition: background 0.12s;
+    }
+
+    .file-item:hover {
+      background: #f9fafb;
+    }
+
+    .file-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .file-name {
+      font-size: 14px;
+      font-weight: 600;
+      word-break: break-all;
+    }
+
+    .file-meta {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .file-actions {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 16px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .note-box {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .note-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .code-output {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #f8fafc;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: #111827;
+      word-break: break-all;
+      resize: vertical;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 900;
+    }
+
+    .modal {
+      background: #fff;
+      border-radius: 14px;
+      max-width: 560px;
+      width: 100%;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .modal-header h2 {
+      font-size: 18px;
+    }
+
+    .toast {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      max-width: 360px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      color: #fff;
+      font-size: 14px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.16);
+      z-index: 1000;
+      opacity: 0;
+      transform: translateY(-10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .toast.info { background: #1f2937; }
+    .toast.success { background: var(--success); }
+    .toast.error { background: var(--danger); }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .help-tip {
+      margin-top: 14px;
+      padding: 12px 14px;
+      background: #f8fafc;
+      border-radius: 8px;
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    @media (max-width: 600px) {
+      .file-item {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .file-actions {
+        width: 100%;
+        justify-content: flex-end;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 短密码解锁界面（配置了 ENCRYPTED_CONFIG 后自动显示） -->
+    <div id="unlockView" class="card hidden" style="max-width: 440px; margin: 40px auto;">
+      <div class="header" style="margin-bottom: 16px;">
+        <div class="title-group">
+          <h1>🔐 个人云文件柜</h1>
+          <p>输入你设置的密码即可访问文件</p>
+        </div>
+      </div>
+
+      <form id="unlockForm">
+        <div class="field">
+          <label for="shortPasswordInput">文件柜密码</label>
+          <input id="shortPasswordInput" type="password" placeholder="输入你自定义的短密码" required autocomplete="current-password" />
+        </div>
+
+        <label class="checkbox-row">
+          <input id="unlockRememberCheck" type="checkbox" checked />
+          记住登录状态（公共电脑请取消勾选）
+        </label>
+
+        <button id="unlockBtn" type="submit" class="btn btn-primary" style="width: 100%;">
+          解锁并进入
+        </button>
+      </form>
+
+      <div style="text-align: center; margin-top: 14px;">
+        <button id="switchToManualBtn" type="button" class="link-btn">切换为手动输入 Token 配置</button>
+      </div>
+    </div>
+
+    <!-- 手动配置登录界面 -->
+    <div id="loginView" class="card">
+      <div class="header" style="margin-bottom: 16px;">
+        <div class="title-group">
+          <h1>🗄️ 个人云文件柜</h1>
+          <p>基于 GitHub 私有仓库的轻量跨设备文件传输工具</p>
+        </div>
+      </div>
+
+      <form id="loginForm">
+        <div class="form-grid">
+          <div class="field">
+            <label for="ownerInput">GitHub 用户名</label>
+            <input id="ownerInput" type="text" placeholder="例如：zhangsan" required />
+          </div>
+          <div class="field">
+            <label for="repoInput">私有仓库名</label>
+            <input id="repoInput" type="text" placeholder="例如：my-file-locker" required />
+          </div>
+          <div class="field">
+            <label for="branchInput">分支名</label>
+            <input id="branchInput" type="text" value="main" required />
+          </div>
+          <div class="field">
+            <label for="folderInput">存放目录（可选）</label>
+            <input id="folderInput" type="text" value="files" placeholder="留空表示仓库根目录" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="tokenInput">访问令牌（GitHub Fine-grained Token）</label>
+          <input id="tokenInput" type="password" placeholder="粘贴 github_pat_... 或 ghp_..." required />
+        </div>
+
+        <label class="checkbox-row">
+          <input id="rememberCheck" type="checkbox" checked />
+          记住配置到当前浏览器（公共电脑请取消勾选）
+        </label>
+
+        <button id="loginBtn" type="submit" class="btn btn-primary" style="width: 100%;">
+          打开文件柜
+        </button>
+      </form>
+
+      <div id="backToUnlockRow" class="hidden" style="text-align: center; margin-top: 12px;">
+        <button id="switchToUnlockBtn" type="button" class="link-btn">返回短密码解锁</button>
+      </div>
+
+      <div class="help-tip">
+        <strong>觉得 Token 太长记不住？</strong><br />
+        登录进去后，点右上角 <strong>「🔐 设置短密码」</strong>，可以把你的仓库和 Token 用一个好记的短密码加密打包，贴回本文件传到 GitHub Pages。以后换任何电脑打开网页，<strong>只需输入你的短密码</strong>！
+      </div>
+    </div>
+
+    <!-- 文件柜主界面 -->
+    <div id="appView" class="hidden">
+      <div class="header">
+        <div class="title-group">
+          <h1>🗄️ 个人云文件柜</h1>
+          <div style="margin-top: 4px;">
+            <span id="repoBadge" class="repo-badge"></span>
+          </div>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button id="openShortPwdBtn" class="btn btn-outline btn-sm">🔐 设置短密码</button>
+          <button id="refreshBtn" class="btn btn-outline btn-sm">🔄 刷新</button>
+          <button id="logoutBtn" class="btn btn-outline btn-sm">退出 / 切换</button>
+        </div>
+      </div>
+
+      <!-- 上传区 -->
+      <div class="card">
+        <div id="dropzone" class="dropzone">
+          <div class="dropzone-icon">📤</div>
+          <div class="dropzone-title">点击选择文件，或将文件拖拽到这里上传</div>
+          <div class="dropzone-sub">支持多文件上传，建议单文件 ≤ 25MB（GitHub API 上限约 50MB）</div>
+          <input id="fileInput" type="file" multiple class="hidden" />
+        </div>
+
+        <!-- 快捷文字便签 -->
+        <div class="note-box">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 13px; font-weight: 600; color: #374151;">📝 快捷传一段文字 / 链接</span>
+            <button id="toggleNoteBtn" type="button" class="btn btn-outline btn-sm">展开</button>
+          </div>
+          <div id="notePanel" class="hidden" style="margin-top: 10px;">
+            <div class="field" style="margin-bottom: 0;">
+              <textarea id="noteContent" rows="3" placeholder="粘贴你想传到另一台电脑的文字或网址..."></textarea>
+            </div>
+            <div class="note-actions">
+              <input id="noteTitle" type="text" class="search-input" style="width: 220px;" placeholder="文件名（默认按时间命名）" />
+              <button id="saveNoteBtn" type="button" class="btn btn-primary btn-sm">保存为文本文件</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 文件列表区 -->
+      <div class="card">
+        <div class="toolbar">
+          <div style="font-size: 15px; font-weight: 600;">
+            文件列表 <span id="fileCount" style="color: var(--muted); font-weight: 400; font-size: 13px;">(0)</span>
+          </div>
+          <input id="searchInput" type="text" class="search-input" placeholder="搜索文件名..." />
+        </div>
+
+        <div id="fileList" class="file-list">
+          <div class="empty-state">正在加载...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 设置短密码弹窗 -->
+  <div id="pwdModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>🔐 设置好记的短密码</h2>
+        <button id="closePwdModalBtn" type="button" class="btn btn-outline btn-sm">关闭</button>
+      </div>
+      <p style="font-size: 13px; color: var(--muted); margin-bottom: 14px;">
+        用你自定义的密码把当前仓库信息和长 Token 加密成一段密文（AES-256-GCM）。把生成的那一行代码贴进 <code>index.html</code> 上传到 GitHub Pages 后，换任何电脑只需输这个短密码即可！
+      </p>
+
+      <div class="field">
+        <label for="newPwd1">设置自定义密码（建议 6 位以上字母+数字）</label>
+        <input id="newPwd1" type="password" placeholder="例如：MyBox2026" />
+      </div>
+      <div class="field">
+        <label for="newPwd2">再输入一次确认</label>
+        <input id="newPwd2" type="password" placeholder="再次输入密码" />
+      </div>
+
+      <button id="genEncryptedBtn" type="button" class="btn btn-primary" style="width: 100%; margin-bottom: 14px;">
+        生成加密配置代码
+      </button>
+
+      <div id="encryptedResultBox" class="hidden">
+        <div class="field" style="margin-bottom: 8px;">
+          <label>复制下面这整行，替换 index.html 里的 <code>const ENCRYPTED_CONFIG = "";</code></label>
+          <textarea id="encryptedCodeOutput" class="code-output" rows="4" readonly></textarea>
+        </div>
+        <button id="copyEncryptedBtn" type="button" class="btn btn-outline btn-sm" style="width: 100%;">
+          📋 一键复制代码
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // =====================================================================
+    // 【推荐：短密码模式】
+    // 在网页里登录一次 -> 点右上角「设置短密码」生成下面这行代码并替换即可。
+    // 注意：这里是强加密后的密文，GitHub 不会撤销 Token，别人没有你的短密码也解不开。
+    // =====================================================================
+    const ENCRYPTED_CONFIG = "v1:BbrElslwfjRS0sCgNdWnTA==:uZfFuaXTriHh7AcS:OjQdGF6GbWarnQAMCeEK5aunMwOUqsIfFqV7D0XcMfPbzEv5gNaA0E8OYgF472QDSLybpeoo0rXG1U4dLYuLJOV3umrJWpH3TEnJyBE1FTCbzH4YiaS8oay7Occ/wi3CJ/0LjyAHQPgfiAnQWeDmB1/lJgh6VZdSlgKAQJenSQzSO8yqYPikq/KqZ4anLt6YpMwFyvEP9MROhY/npKB2D6Anmq+eAwkdgt6+xXCs/ff0ei45Mp2iA2LCvmHtoxnclQ==";
+
+    // =====================================================================
+    // 【可选】手动登录时的默认仓库信息（切勿把明文 Token 写在这里）
+    // =====================================================================
+    const DEFAULT_CONFIG = {
+      owner: "",
+      repo: "",
+      branch: "main",
+      folder: "files"
+    };
+
+    const STORAGE_KEY = "github_file_locker_config_v1";
+    const MAX_RECOMMENDED_SIZE = 50 * 1024 * 1024; // 50MB
+    const PBKDF2_ITERATIONS = 200000;
+
+    let config = null;
+    let currentFiles = [];
+
+    const $ = (id) => document.getElementById(id);
+
+    // 提示消息
+    let toastTimer = null;
+    function showToast(msg, type = "info", duration = 3000) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.className = `toast ${type} show`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove("show");
+      }, duration);
+    }
+
+    function formatSize(bytes) {
+      if (bytes === 0) return "0 B";
+      const units = ["B", "KB", "MB", "GB"];
+      const i = Math.floor(Math.log(bytes) / Math.log(1024));
+      return (bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 2) + " " + units[i];
+    }
+
+    function normalizeFolder(folder) {
+      return (folder || "").trim().replace(/^\/+|\/+$/g, "");
+    }
+
+    function encodePath(path) {
+      return path.split("/").map(encodeURIComponent).join("/");
+    }
+
+    function buildFilePath(fileName) {
+      const folder = normalizeFolder(config.folder);
+      return folder ? `${folder}/${fileName}` : fileName;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // ============ Web Crypto 加解密（用于短密码解锁 Token） ============
+    function bytesToBase64(bytes) {
+      let binary = "";
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+      }
+      return btoa(binary);
+    }
+
+    function base64ToBytes(b64) {
+      const binary = atob(b64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return bytes;
+    }
+
+    async function deriveKey(password, salt) {
+      if (!window.crypto || !window.crypto.subtle) {
+        throw new Error("当前浏览器环境不支持加密接口，请通过 HTTPS（GitHub Pages）打开本页面");
+      }
+      const keyMaterial = await crypto.subtle.importKey(
+        "raw",
+        new TextEncoder().encode(password),
+        "PBKDF2",
+        false,
+        ["deriveKey"]
+      );
+      return crypto.subtle.deriveKey(
+        {
+          name: "PBKDF2",
+          salt,
+          iterations: PBKDF2_ITERATIONS,
+          hash: "SHA-256"
+        },
+        keyMaterial,
+        { name: "AES-GCM", length: 256 },
+        false,
+        ["encrypt", "decrypt"]
+      );
+    }
+
+    async function encryptConfig(cfgObj, password) {
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await deriveKey(password, salt);
+      const plaintext = new TextEncoder().encode(JSON.stringify(cfgObj));
+      const cipherBuf = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plaintext);
+      const cipherBytes = new Uint8Array(cipherBuf);
+      return `v1:${bytesToBase64(salt)}:${bytesToBase64(iv)}:${bytesToBase64(cipherBytes)}`;
+    }
+
+    async function decryptConfig(encStr, password) {
+      const parts = String(encStr || "").trim().split(":");
+      if (parts.length !== 4 || parts[0] !== "v1") {
+        throw new Error("加密配置格式不正确");
+      }
+      const salt = base64ToBytes(parts[1]);
+      const iv = base64ToBytes(parts[2]);
+      const cipherBytes = base64ToBytes(parts[3]);
+      const key = await deriveKey(password, salt);
+      try {
+        const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipherBytes);
+        return JSON.parse(new TextDecoder().decode(plainBuf));
+      } catch (_) {
+        throw new Error("密码错误，请重新输入");
+      }
+    }
+
+    // ============ GitHub API ============
+    async function githubApi(endpoint, options = {}) {
+      const url = `https://api.github.com${endpoint}`;
+      const headers = {
+        "Authorization": `Bearer ${config.token}`,
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        ...(options.headers || {})
+      };
+      return fetch(url, {
+        ...options,
+        headers,
+        cache: "no-store"
+      });
+    }
+
+    function getErrorMessage(status, fallback) {
+      if (status === 401) return "Token 无效或已过期，请重新生成 Token 并更新配置";
+      if (status === 403) return "权限不足，请确认 Token 已勾选该仓库的 Contents 读写权限";
+      if (status === 404) return "找不到该仓库或分支，请检查用户名、仓库名和分支名";
+      if (status === 422) return "请求参数冲突（可能是文件已变动，请刷新后重试）";
+      return fallback || `请求失败（状态码 ${status}）`;
+    }
+
+    async function loadFiles() {
+      const listEl = $("fileList");
+      listEl.innerHTML = `<div class="empty-state">正在加载文件列表...</div>`;
+
+      const folder = normalizeFolder(config.folder);
+      const pathPart = folder ? `/${encodePath(folder)}` : "";
+      const endpoint = `/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/contents${pathPart}?ref=${encodeURIComponent(config.branch)}`;
+
+      try {
+        const res = await githubApi(endpoint);
+        if (res.status === 404) {
+          const repoRes = await githubApi(`/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}`);
+          if (!repoRes.ok) {
+            throw new Error(getErrorMessage(repoRes.status));
+          }
+          currentFiles = [];
+          renderFiles();
+          return true;
+        }
+        if (!res.ok) {
+          throw new Error(getErrorMessage(res.status));
+        }
+
+        const data = await res.json();
+        if (!Array.isArray(data)) {
+          currentFiles = [];
+        } else {
+          currentFiles = data
+            .filter((item) => item.type === "file")
+            .sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+        }
+        renderFiles();
+        return true;
+      } catch (err) {
+        listEl.innerHTML = `<div class="empty-state" style="color: var(--danger);">加载失败：${escapeHtml(err.message)}</div>`;
+        showToast(err.message, "error", 4500);
+        return false;
+      }
+    }
+
+    function renderFiles() {
+      const listEl = $("fileList");
+      const keyword = $("searchInput").value.trim().toLowerCase();
+      const filtered = currentFiles.filter((f) => f.name.toLowerCase().includes(keyword));
+
+      $("fileCount").textContent = `(${filtered.length})`;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="empty-state">${
+          currentFiles.length === 0
+            ? "文件柜还是空的，拖拽或点击上方区域上传第一个文件吧"
+            : "没有找到匹配的文件"
+        }</div>`;
+        return;
+      }
+
+      listEl.innerHTML = "";
+      filtered.forEach((file) => {
+        const item = document.createElement("div");
+        item.className = "file-item";
+
+        const info = document.createElement("div");
+        info.className = "file-info";
+        info.innerHTML = `
+          <div class="file-name">${escapeHtml(file.name)}</div>
+          <div class="file-meta">大小：${formatSize(file.size)}</div>
+        `;
+
+        const actions = document.createElement("div");
+        actions.className = "file-actions";
+
+        const downloadBtn = document.createElement("button");
+        downloadBtn.className = "btn btn-primary btn-sm";
+        downloadBtn.textContent = "下载";
+        downloadBtn.onclick = () => downloadFile(file, downloadBtn);
+
+        const deleteBtn = document.createElement("button");
+        deleteBtn.className = "btn btn-danger btn-sm";
+        deleteBtn.textContent = "删除";
+        deleteBtn.onclick = () => deleteFile(file, deleteBtn);
+
+        actions.appendChild(downloadBtn);
+        actions.appendChild(deleteBtn);
+        item.appendChild(info);
+        item.appendChild(actions);
+        listEl.appendChild(item);
+      });
+    }
+
+    async function downloadFile(file, btn) {
+      const oldText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "下载中...";
+
+      try {
+        const endpoint = `/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/git/blobs/${encodeURIComponent(file.sha)}`;
+        const res = await githubApi(endpoint, {
+          headers: { "Accept": "application/vnd.github.raw+json" }
+        });
+
+        if (!res.ok) {
+          throw new Error(getErrorMessage(res.status, "下载失败"));
+        }
+
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = file.name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        showToast(`开始下载：${file.name}`, "success");
+      } catch (err) {
+        showToast(`下载失败：${err.message}`, "error", 4500);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldText;
+      }
+    }
+
+    async function deleteFile(file, btn) {
+      if (!confirm(`确定要删除 "${file.name}" 吗？`)) return;
+
+      const oldText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "删除中...";
+
+      try {
+        const path = buildFilePath(file.name);
+        const endpoint = `/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/contents/${encodePath(path)}`;
+        const res = await githubApi(endpoint, {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: `Delete ${file.name}`,
+            sha: file.sha,
+            branch: config.branch
+          })
+        });
+
+        if (!res.ok) {
+          throw new Error(getErrorMessage(res.status, "删除失败"));
+        }
+
+        showToast(`已删除：${file.name}`, "success");
+        await loadFiles();
+      } catch (err) {
+        showToast(`删除失败：${err.message}`, "error", 4500);
+        btn.disabled = false;
+        btn.textContent = oldText;
+      }
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = reader.result || "";
+          const base64 = String(result).split(",")[1] || "";
+          resolve(base64);
+        };
+        reader.onerror = () => reject(new Error("读取本地文件失败"));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function textToBase64(text) {
+      return bytesToBase64(new TextEncoder().encode(text));
+    }
+
+    async function uploadSingleFile(fileName, base64Content) {
+      const existing = currentFiles.find((f) => f.name === fileName);
+      if (existing) {
+        const ok = confirm(`文件柜中已存在 "${fileName}"，是否覆盖？`);
+        if (!ok) return false;
+      }
+
+      const path = buildFilePath(fileName);
+      const endpoint = `/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/contents/${encodePath(path)}`;
+
+      const payload = {
+        message: `${existing ? "Update" : "Upload"} ${fileName}`,
+        content: base64Content,
+        branch: config.branch
+      };
+      if (existing) {
+        payload.sha = existing.sha;
+      }
+
+      const res = await githubApi(endpoint, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        throw new Error(getErrorMessage(res.status, `上传 ${fileName} 失败`));
+      }
+      return true;
+    }
+
+    async function handleFileUpload(fileList) {
+      const files = Array.from(fileList || []);
+      if (files.length === 0) return;
+
+      let uploadedCount = 0;
+      for (const file of files) {
+        if (file.size > MAX_RECOMMENDED_SIZE) {
+          showToast(`${file.name} 超过 50MB，GitHub API 可能拒绝上传`, "error", 4500);
+          continue;
+        }
+        try {
+          showToast(`正在上传：${file.name}...`, "info", 15000);
+          const base64 = await fileToBase64(file);
+          const done = await uploadSingleFile(file.name, base64);
+          if (done) uploadedCount++;
+        } catch (err) {
+          showToast(err.message, "error", 4500);
+        }
+      }
+
+      if (uploadedCount > 0) {
+        showToast(`成功上传 ${uploadedCount} 个文件`, "success");
+        await loadFiles();
+      }
+    }
+
+    // ============ 视图切换 ============
+    function showApp() {
+      $("unlockView").classList.add("hidden");
+      $("loginView").classList.add("hidden");
+      $("appView").classList.remove("hidden");
+      const folder = normalizeFolder(config.folder);
+      $("repoBadge").textContent = `${config.owner}/${config.repo}${folder ? "/" + folder : ""} (${config.branch})`;
+    }
+
+    function showUnlock() {
+      $("appView").classList.add("hidden");
+      $("loginView").classList.add("hidden");
+      $("unlockView").classList.remove("hidden");
+      $("shortPasswordInput").focus();
+    }
+
+    function showManualLogin() {
+      $("appView").classList.add("hidden");
+      $("unlockView").classList.add("hidden");
+      $("loginView").classList.remove("hidden");
+      if (ENCRYPTED_CONFIG.trim()) {
+        $("backToUnlockRow").classList.remove("hidden");
+      }
+    }
+
+    function saveSession(remember) {
+      const store = remember ? localStorage : sessionStorage;
+      const otherStore = remember ? sessionStorage : localStorage;
+      otherStore.removeItem(STORAGE_KEY);
+      store.setItem(STORAGE_KEY, JSON.stringify(config));
+    }
+
+    function init() {
+      $("ownerInput").value = DEFAULT_CONFIG.owner;
+      $("repoInput").value = DEFAULT_CONFIG.repo;
+      $("branchInput").value = DEFAULT_CONFIG.branch || "main";
+      $("folderInput").value = DEFAULT_CONFIG.folder;
+
+      const hasEncrypted = Boolean(ENCRYPTED_CONFIG.trim());
+
+      // 优先恢复本地已保存的登录状态
+      const saved = localStorage.getItem(STORAGE_KEY) || sessionStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try {
+          config = JSON.parse(saved);
+          if (config.owner && config.repo && config.token) {
+            showApp();
+            loadFiles();
+          } else {
+            hasEncrypted ? showUnlock() : showManualLogin();
+          }
+        } catch (_) {
+          hasEncrypted ? showUnlock() : showManualLogin();
+        }
+      } else {
+        hasEncrypted ? showUnlock() : showManualLogin();
+      }
+
+      // 切换短密码 / 手动配置
+      $("switchToManualBtn").addEventListener("click", showManualLogin);
+      $("switchToUnlockBtn").addEventListener("click", showUnlock);
+
+      // 短密码解锁表单
+      $("unlockForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const pwd = $("shortPasswordInput").value;
+        const btn = $("unlockBtn");
+        btn.disabled = true;
+        btn.textContent = "正在解锁...";
+
+        try {
+          config = await decryptConfig(ENCRYPTED_CONFIG, pwd);
+          showApp();
+          const ok = await loadFiles();
+          if (ok) {
+            saveSession($("unlockRememberCheck").checked);
+            $("shortPasswordInput").value = "";
+            showToast("解锁成功", "success");
+          } else {
+            showUnlock();
+          }
+        } catch (err) {
+          showToast(err.message, "error", 4000);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "解锁并进入";
+        }
+      });
+
+      // 手动配置登录表单
+      $("loginForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const btn = $("loginBtn");
+        btn.disabled = true;
+        btn.textContent = "正在连接 GitHub...";
+
+        config = {
+          owner: $("ownerInput").value.trim(),
+          repo: $("repoInput").value.trim(),
+          branch: $("branchInput").value.trim() || "main",
+          folder: normalizeFolder($("folderInput").value),
+          token: $("tokenInput").value.trim()
+        };
+
+        showApp();
+        const ok = await loadFiles();
+        if (ok) {
+          saveSession($("rememberCheck").checked);
+          showToast("连接成功", "success");
+        } else {
+          showManualLogin();
+        }
+
+        btn.disabled = false;
+        btn.textContent = "打开文件柜";
+      });
+
+      // 退出登录
+      $("logoutBtn").addEventListener("click", () => {
+        localStorage.removeItem(STORAGE_KEY);
+        sessionStorage.removeItem(STORAGE_KEY);
+        config = null;
+        currentFiles = [];
+        $("tokenInput").value = "";
+        $("shortPasswordInput").value = "";
+        hasEncrypted ? showUnlock() : showManualLogin();
+        showToast("已退出登录", "info");
+      });
+
+      // 刷新 & 搜索
+      $("refreshBtn").addEventListener("click", () => loadFiles());
+      $("searchInput").addEventListener("input", () => renderFiles());
+
+      // 点击 & 拖拽上传
+      const dropzone = $("dropzone");
+      const fileInput = $("fileInput");
+
+      dropzone.addEventListener("click", () => fileInput.click());
+      fileInput.addEventListener("change", (e) => {
+        handleFileUpload(e.target.files);
+        fileInput.value = "";
+      });
+
+      dropzone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+
+      dropzone.addEventListener("dragleave", () => {
+        dropzone.classList.remove("dragover");
+      });
+
+      dropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+        handleFileUpload(e.dataTransfer.files);
+      });
+
+      // 快捷文字便签
+      $("toggleNoteBtn").addEventListener("click", () => {
+        const panel = $("notePanel");
+        const isHidden = panel.classList.toggle("hidden");
+        $("toggleNoteBtn").textContent = isHidden ? "展开" : "收起";
+      });
+
+      $("saveNoteBtn").addEventListener("click", async () => {
+        const text = $("noteContent").value;
+        if (!text.trim()) {
+          showToast("请先输入文字内容", "error");
+          return;
+        }
+        let name = $("noteTitle").value.trim();
+        if (!name) {
+          const now = new Date();
+          const pad = (n) => String(n).padStart(2, "0");
+          name = `便签_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.txt`;
+        } else if (!name.includes(".")) {
+          name += ".txt";
+        }
+
+        const btn = $("saveNoteBtn");
+        btn.disabled = true;
+        btn.textContent = "保存中...";
+        try {
+          const done = await uploadSingleFile(name, textToBase64(text));
+          if (done) {
+            $("noteContent").value = "";
+            $("noteTitle").value = "";
+            showToast(`已保存：${name}`, "success");
+            await loadFiles();
+          }
+        } catch (err) {
+          showToast(err.message, "error", 4500);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "保存为文本文件";
+        }
+      });
+
+      // 短密码弹窗
+      const pwdModal = $("pwdModal");
+      $("openShortPwdBtn").addEventListener("click", () => {
+        $("newPwd1").value = "";
+        $("newPwd2").value = "";
+        $("encryptedResultBox").classList.add("hidden");
+        pwdModal.classList.remove("hidden");
+        $("newPwd1").focus();
+      });
+
+      $("closePwdModalBtn").addEventListener("click", () => {
+        pwdModal.classList.add("hidden");
+      });
+
+      pwdModal.addEventListener("click", (e) => {
+        if (e.target === pwdModal) pwdModal.classList.add("hidden");
+      });
+
+      $("genEncryptedBtn").addEventListener("click", async () => {
+        const p1 = $("newPwd1").value;
+        const p2 = $("newPwd2").value;
+        if (!p1 || p1.length < 4) {
+          showToast("密码至少需要 4 位", "error");
+          return;
+        }
+        if (p1 !== p2) {
+          showToast("两次输入的密码不一致", "error");
+          return;
+        }
+
+        const btn = $("genEncryptedBtn");
+        btn.disabled = true;
+        btn.textContent = "正在加密生成...";
+        try {
+          const enc = await encryptConfig(config, p1);
+          $("encryptedCodeOutput").value = `const ENCRYPTED_CONFIG = "${enc}";`;
+          $("encryptedResultBox").classList.remove("hidden");
+          showToast("已生成加密配置代码", "success");
+        } catch (err) {
+          showToast(err.message, "error", 4500);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "生成加密配置代码";
+        }
+      });
+
+      $("copyEncryptedBtn").addEventListener("click", async () => {
+        const text = $("encryptedCodeOutput").value;
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast("已复制到剪贴板", "success");
+        } catch (_) {
+          $("encryptedCodeOutput").select();
+          document.execCommand("copy");
+          showToast("已复制到剪贴板", "success");
+        }
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>
