@@ -3571,6 +3571,61 @@ class MiniMQTT {
   }
 }
 
+// Pure-JS Standard Port-443 Signaling Client (PeerJS Cloud WS protocol, zero CDN needed!)
+class PeerSignal443 {
+  constructor(peerId) {
+    this.peerId = peerId;
+    this.token = Math.random().toString(36).slice(2, 12);
+    this.ws = null;
+    this.hbTimer = null;
+    this.onMessage = null;
+    this.onError = null;
+    this.ready = false;
+  }
+  connect(timeoutMs = 8000) {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const done = (ok, err) => {
+        if (settled) return; settled = true;
+        clearTimeout(t);
+        ok ? resolve(this) : reject(err);
+      };
+      const t = setTimeout(() => { this.close(); done(false, new Error('443信令超时')); }, timeoutMs);
+      const url = `wss://0.peerjs.com/peerjs?key=peerjs&id=${encodeURIComponent(this.peerId)}&token=${this.token}`;
+      try { this.ws = new WebSocket(url); } catch (e) { return done(false, e); }
+      this.ws.onmessage = (ev) => {
+        let m; try { m = JSON.parse(ev.data); } catch (_) { return; }
+        if (m.type === 'OPEN') {
+          this.ready = true;
+          this.hbTimer = setInterval(() => {
+            if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify({ type: 'HEARTBEAT' }));
+          }, 15000);
+          done(true);
+        } else if (m.type === 'ID-TAKEN' || m.type === 'ERROR') {
+          done(false, new Error(m.payload?.msg || m.type));
+        } else if (m.payload && this.onMessage) {
+          this.onMessage(m);
+        }
+      };
+      this.ws.onerror = () => done(false, new Error('443信令连接失败'));
+      this.ws.onclose = () => {
+        clearInterval(this.hbTimer);
+        if (!settled) done(false, new Error('443信令被关闭'));
+      };
+    });
+  }
+  send(dstId, wsType, payload) {
+    if (!this.ws || this.ws.readyState !== 1) return false;
+    this.ws.send(JSON.stringify({ type: wsType, dst: dstId, payload }));
+    return true;
+  }
+  close() {
+    clearInterval(this.hbTimer);
+    try { if (this.ws) this.ws.close(); } catch (_) {}
+    this.ws = null; this.ready = false;
+  }
+}
+
 const MP = {
   ICE_SERVERS: [
     { urls: 'stun:stun.qq.com:3478' },
@@ -3585,14 +3640,17 @@ const MP = {
   active: false,
   isHost: false,
   connected: false,
+  handshaking: false,
   modeTab: 'room', // 'room' | 'manual'
   roomCode: '',
-  statusText: '请选择「创建房间」或输入好友的 4 位房间号加入。',
-  statusKind: 'idle', // idle | wait | ok | err
+  statusText: '请选择「创建 4 位房间号」或输入好友房号加入（已升级走标准 443 端口）。',
+  statusKind: 'idle',
   pc: null,
   dc: null,
-  mqtt: null,
+  sig443: null,
+  mqtts: [],
   bc: null,
+  retryTimer: null,
   pingTimer: null,
   rttMs: 0,
   chunkBuf: {},
@@ -3603,7 +3661,12 @@ const MP = {
   lobbyP2: 'wei',
 
   resetSignal() {
-    if (this.mqtt) { this.mqtt.close(); this.mqtt = null; }
+    clearInterval(this.retryTimer); this.retryTimer = null;
+    if (this.sig443) { this.sig443.close(); this.sig443 = null; }
+    if (this.mqtts && this.mqtts.length) {
+      this.mqtts.forEach(c => { try { c.close(); } catch(_){} });
+      this.mqtts = [];
+    }
     if (this.bc) { try { this.bc.close(); } catch(_){} this.bc = null; }
   },
   disconnect(notifyUser = true) {
@@ -3612,7 +3675,7 @@ const MP = {
     if (this.dc) { try { this.dc.close(); } catch(_){} this.dc = null; }
     if (this.pc) { try { this.pc.close(); } catch(_){} this.pc = null; }
     const wasConn = this.connected;
-    this.active = false; this.connected = false; this.isHost = false;
+    this.active = false; this.connected = false; this.handshaking = false; this.isHost = false;
     this.chunkBuf = {};
     this.manualOffer = ''; this.manualAnswer = '';
     this.updatePill();
@@ -3640,16 +3703,6 @@ const MP = {
       pill.textContent = this.rttMs ? `🟢 已联机 · ${this.rttMs}ms` : '🟢 已联机';
     }
   },
-  async connectBroker() {
-    for (const url of this.BROKERS) {
-      try {
-        const client = new MiniMQTT(url);
-        await client.connect(4500);
-        return client;
-      } catch (_) {}
-    }
-    return null;
-  },
   setupPeer(isHost) {
     if (this.pc) { try { this.pc.close(); } catch(_){} }
     this.isHost = isHost;
@@ -3674,6 +3727,7 @@ const MP = {
     this.dc = dc;
     dc.onopen = () => {
       this.connected = true;
+      this.handshaking = false;
       this.resetSignal();
       this.setStatus('🟢 WebRTC 点对点直连成功！请双方选择势力准备开战。', 'ok');
       this.updatePill();
@@ -3689,6 +3743,7 @@ const MP = {
   },
   onPeerDropped() {
     this.connected = false;
+    this.handshaking = false;
     clearInterval(this.pingTimer);
     this.updatePill();
     openModal(`
@@ -3741,45 +3796,82 @@ const MP = {
     mpHandleMessage(msg);
   },
 
-  // --- Mode A: 4-Digit Room Code via Public WSS MQTT + BroadcastChannel ---
+  // --- Mode A: 4-Digit Room Code (Standard Port 443 PeerJS WS + Parallel MQTT + BroadcastChannel) ---
   async hostRoom() {
     this.disconnect(false);
     this.roomCode = String(1000 + Math.floor(Math.random() * 9000));
     this.isHost = true;
     this.active = true;
-    this.setStatus('⏳ 正在连接公共信令节点并开设房间...', 'wait');
-    renderOnlineLobby();
-
+    this.handshaking = false;
+    const hostPeerId = `sg2_${this.roomCode}_h`;
+    const guestPeerId = `sg2_${this.roomCode}_g`;
     const topicHost = `sanguo2_pvp_v1/${this.roomCode}/host`;
     const topicGuest = `sanguo2_pvp_v1/${this.roomCode}/guest`;
-    const onSig = async (payload) => {
-      let m; try { m = JSON.parse(payload); } catch(_) { return; }
-      if (m.type === 'join' && !this.connected) {
-        this.setStatus('🔗 检测到好友加入，正在建立 P2P 直连...', 'wait');
+    this.setStatus('⏳ 正在连接标准 443 端口信令通道...', 'wait');
+    renderOnlineLobby();
+
+    const broadcastHost = (obj) => {
+      const str = JSON.stringify(obj);
+      if (this.sig443 && this.sig443.ready) this.sig443.send(guestPeerId, 'OFFER', obj);
+      this.mqtts.forEach(c => c.publish(topicHost, str));
+      if (this.bc) this.bc.postMessage({ topic: topicHost, payload: str });
+    };
+
+    let lastOffer = null;
+    const onSig = async (m) => {
+      if (!m || this.connected) return;
+      if (m.type === 'join') {
+        if (this.handshaking) {
+          // Already handshaking — re-send existing offer without destroying RTCPeerConnection!
+          if (lastOffer) broadcastHost(lastOffer);
+          return;
+        }
+        this.handshaking = true;
+        this.setStatus('🔗 检测到好友加入，正在建立 P2P 直连（同 Wi-Fi 将自动走局域网）...', 'wait');
         this.setupPeer(true);
         const offer = await this.pc.createOffer();
         await this.pc.setLocalDescription(offer);
         await this.gatherIce(this.pc, 2500);
-        const out = JSON.stringify({ type: 'offer', sdp: this.pc.localDescription });
-        if (this.mqtt) this.mqtt.publish(topicHost, out);
-        if (this.bc) this.bc.postMessage({ topic: topicHost, payload: out });
-      } else if (m.type === 'answer' && this.pc && !this.connected) {
-        try { await this.pc.setRemoteDescription(new RTCSessionDescription(m.sdp)); } catch (_) {}
+        lastOffer = { type: 'offer', sdp: this.pc.localDescription };
+        broadcastHost(lastOffer);
+      } else if (m.type === 'answer' && this.pc && this.pc.signalingState === 'have-local-offer') {
+        try {
+          await this.pc.setRemoteDescription(new RTCSessionDescription(m.sdp));
+          this.setStatus('🔗 已收到好友应答，正在打通直连通道...', 'wait');
+        } catch (_) {}
       }
     };
 
     if (typeof BroadcastChannel !== 'undefined') {
       this.bc = new BroadcastChannel('sg2_mp_signal');
-      this.bc.onmessage = (e) => { if (e.data && e.data.topic === topicGuest) onSig(e.data.payload); };
+      this.bc.onmessage = (e) => { if (e.data && e.data.topic === topicGuest) { try { onSig(JSON.parse(e.data.payload)); } catch(_){} } };
     }
-    const client = await this.connectBroker();
-    if (client) {
-      this.mqtt = client;
-      client.onMessage = (t, p) => { if (t === topicGuest) onSig(p); };
-      client.subscribe(topicGuest);
-      this.setStatus(`🟢 房间 <b>${this.roomCode}</b> 已就绪！请把这 4 位房号发给好友加入。`, 'ok');
+
+    // Connect Port-443 PeerJS + MQTT brokers in parallel so Host listens on ALL reachable channels
+    const chOk = [];
+    const p443 = new PeerSignal443(hostPeerId).connect(7500).then(s => {
+      this.sig443 = s;
+      s.onMessage = (msg) => onSig(msg.payload);
+      chOk.push('443直连通道');
+    }).catch(() => {});
+
+    const pMqtt = Promise.all(this.BROKERS.map(url =>
+      new MiniMQTT(url).connect(6000).then(c => {
+        this.mqtts.push(c);
+        c.onMessage = (t, p) => { if (t === topicGuest) { try { onSig(JSON.parse(p)); } catch(_){} } };
+        c.subscribe(topicGuest);
+        chOk.push(url.includes('emqx') ? 'EMQX备用' : 'HiveMQ备用');
+      }).catch(() => {})
+    ));
+
+    await Promise.race([p443, new Promise(r => setTimeout(r, 3200))]);
+    if (!chOk.length) await Promise.all([p443, pMqtt]);
+
+    if (chOk.length) {
+      this.setStatus(`🟢 房间 <b>${this.roomCode}</b> 已就绪（通道：${chOk.join(' + ')}）！请把 4 位房号发给好友加入。`, 'ok');
     } else {
-      this.setStatus(`⚠️ 公共信令节点暂不可达（同机双标签页仍可用房号 <b>${this.roomCode}</b>），跨设备请点击上方 <b>「📋 手动复制邀请码（兜底）」</b>！`, 'err');
+      const fileTip = location.protocol === 'file:' ? '（提示：当前为本地 file:// 打开，同机双标签页请改用 GitHub Pages 网址）' : '';
+      this.setStatus(`⚠️ 当前网络阻断了外部公共信令节点${fileTip}。同一 Wi-Fi 或跨网请点击上方 <b>「📋 手动复制邀请码（零依赖兜底）」</b>，10 秒即可零依赖直连！`, 'err');
     }
     renderOnlineLobby();
   },
@@ -3791,49 +3883,74 @@ const MP = {
     this.roomCode = code;
     this.isHost = false;
     this.active = true;
-    this.setStatus(`⏳ 正在寻找房间 ${code} 并握手...`, 'wait');
-    renderOnlineLobby();
-
+    this.handshaking = false;
+    const hostPeerId = `sg2_${code}_h`;
+    const guestPeerId = `sg2_${code}_g`;
     const topicHost = `sanguo2_pvp_v1/${code}/host`;
     const topicGuest = `sanguo2_pvp_v1/${code}/guest`;
-    let answered = false;
-    const onSig = async (payload) => {
-      let m; try { m = JSON.parse(payload); } catch(_) { return; }
-      if (m.type === 'offer' && !answered && !this.connected) {
-        answered = true;
-        this.setStatus('🔗 已找到房主，正在交换 P2P 连接信息...', 'wait');
+    this.setStatus(`⏳ 正在通过标准 443 端口寻找房间 ${code}...`, 'wait');
+    renderOnlineLobby();
+
+    const broadcastGuest = (wsType, obj) => {
+      const str = JSON.stringify(obj);
+      if (this.sig443 && this.sig443.ready) this.sig443.send(hostPeerId, wsType, obj);
+      this.mqtts.forEach(c => c.publish(topicGuest, str));
+      if (this.bc) this.bc.postMessage({ topic: topicGuest, payload: str });
+    };
+
+    const onSig = async (m) => {
+      if (!m || this.connected) return;
+      if (m.type === 'offer' && !this.handshaking) {
+        this.handshaking = true;
+        clearInterval(this.retryTimer); this.retryTimer = null;
+        this.setStatus('🔗 已找到房主，正在交换 P2P 地址（同 Wi-Fi 将自动走局域网）...', 'wait');
         this.setupPeer(false);
         await this.pc.setRemoteDescription(new RTCSessionDescription(m.sdp));
         const ans = await this.pc.createAnswer();
         await this.pc.setLocalDescription(ans);
         await this.gatherIce(this.pc, 2500);
-        const out = JSON.stringify({ type: 'answer', sdp: this.pc.localDescription });
-        if (this.mqtt) this.mqtt.publish(topicGuest, out);
-        if (this.bc) this.bc.postMessage({ topic: topicGuest, payload: out });
+        broadcastGuest('ANSWER', { type: 'answer', sdp: this.pc.localDescription });
       }
     };
 
     if (typeof BroadcastChannel !== 'undefined') {
       this.bc = new BroadcastChannel('sg2_mp_signal');
-      this.bc.onmessage = (e) => { if (e.data && e.data.topic === topicHost) onSig(e.data.payload); };
+      this.bc.onmessage = (e) => { if (e.data && e.data.topic === topicHost) { try { onSig(JSON.parse(e.data.payload)); } catch(_){} } };
     }
-    const client = await this.connectBroker();
-    if (client) {
-      this.mqtt = client;
-      client.onMessage = (t, p) => { if (t === topicHost) onSig(p); };
-      client.subscribe(topicHost);
-      const joinMsg = JSON.stringify({ type: 'join', t: Date.now() });
-      client.publish(topicGuest, joinMsg);
-      if (this.bc) this.bc.postMessage({ topic: topicGuest, payload: joinMsg });
+
+    const chOk = [];
+    const p443 = new PeerSignal443(guestPeerId).connect(7500).then(s => {
+      this.sig443 = s;
+      s.onMessage = (msg) => onSig(msg.payload);
+      chOk.push('443直连通道');
+    }).catch(() => {});
+
+    const pMqtt = Promise.all(this.BROKERS.map(url =>
+      new MiniMQTT(url).connect(6000).then(c => {
+        this.mqtts.push(c);
+        c.onMessage = (t, p) => { if (t === topicHost) { try { onSig(JSON.parse(p)); } catch(_){} } };
+        c.subscribe(topicHost);
+        chOk.push(url.includes('emqx') ? 'EMQX备用' : 'HiveMQ备用');
+      }).catch(() => {})
+    ));
+
+    await Promise.race([p443, new Promise(r => setTimeout(r, 3200))]);
+    if (!chOk.length) await Promise.all([p443, pMqtt]);
+
+    if (chOk.length) {
+      this.setStatus(`⏳ 已连上信令（${chOk.join(' + ')}），正在呼叫房间 <b>${code}</b> 的房主...`, 'wait');
+      // Brief delay so MQTT SUBACK completes before sending join
       setTimeout(() => {
-        if (!this.connected && this.mqtt) {
-          this.mqtt.publish(topicGuest, joinMsg);
-          this.setStatus(`⏳ 仍在等待房间 <b>${code}</b> 房主响应… 若房主未开房或网络受限，可切「📋 手动复制邀请码（兜底）」。`, 'wait');
+        if (!this.connected && !this.handshaking) broadcastGuest('CANDIDATE', { type: 'join', t: Date.now() });
+      }, 350);
+      this.retryTimer = setInterval(() => {
+        if (!this.connected && !this.handshaking) {
+          broadcastGuest('CANDIDATE', { type: 'join', t: Date.now() });
         }
-      }, 4000);
+      }, 3500);
     } else {
       if (this.bc) this.bc.postMessage({ topic: topicGuest, payload: JSON.stringify({ type: 'join' }) });
-      this.setStatus('⚠️ 公共信令节点暂不可达，跨设备联机请切至上方 <b>「📋 手动复制邀请码（兜底）」</b>！', 'err');
+      this.setStatus('⚠️ 当前网络阻断了外部公共信令节点，请切至上方 <b>「📋 手动复制邀请码（零依赖兜底）」</b>！', 'err');
     }
     renderOnlineLobby();
   },
@@ -3841,13 +3958,14 @@ const MP = {
   // --- Mode B: Manual Copy-Paste Invite/Answer SDP Code Fallback ---
   async manualCreateOffer() {
     this.disconnect(false);
-    this.setStatus('⏳ 正在收集本地网络地址，生成邀请码...', 'wait');
+    this.setStatus('⏳ 正在收集本机局域网 / 公网地址，生成邀请码...', 'wait');
     this.setupPeer(true);
     const offer = await this.pc.createOffer();
     await this.pc.setLocalDescription(offer);
     await this.gatherIce(this.pc, 2800);
+    const candCnt = (this.pc.localDescription.sdp.match(/a=candidate:/g) || []).length;
     this.manualOffer = 'SG2O:' + btoa(unescape(encodeURIComponent(JSON.stringify(this.pc.localDescription))));
-    this.setStatus('✅ 邀请码已生成！请复制发给好友（微信/QQ），然后粘贴好友发回的应答码。', 'ok');
+    this.setStatus(`✅ 邀请码已生成（已含 ${candCnt} 条网络地址）！请点「复制邀请码」发给好友，然后把好友发回的 SG2A 应答码粘到下方。`, 'ok');
     renderOnlineLobby();
   },
   async manualAcceptOffer(codeStr) {
@@ -3862,8 +3980,9 @@ const MP = {
       const ans = await this.pc.createAnswer();
       await this.pc.setLocalDescription(ans);
       await this.gatherIce(this.pc, 2800);
+      const candCnt = (this.pc.localDescription.sdp.match(/a=candidate:/g) || []).length;
       this.manualAnswer = 'SG2A:' + btoa(unescape(encodeURIComponent(JSON.stringify(this.pc.localDescription))));
-      this.setStatus('✅ 应答码已生成！请复制发回给房主，房主粘贴后即刻连通。', 'ok');
+      this.setStatus(`✅ 应答码已生成（已含 ${candCnt} 条网络地址）！请点「复制应答码」发回给房主，房主粘贴点「完成直连」即刻开打。`, 'ok');
       renderOnlineLobby();
     } catch (e) {
       showToast('邀请码解析失败，请检查是否完整复制');
@@ -3876,7 +3995,7 @@ const MP = {
     try {
       const sdp = JSON.parse(decodeURIComponent(escape(atob(raw.slice(5)))));
       await this.pc.setRemoteDescription(new RTCSessionDescription(sdp));
-      this.setStatus('🔗 正在建立直连通道...', 'wait');
+      this.setStatus('🔗 正在建立直连通道（同 Wi-Fi 约 1 秒内连通）...', 'wait');
     } catch (e) {
       showToast('应答码解析失败，请检查是否完整复制');
     }
@@ -3885,10 +4004,20 @@ const MP = {
 
 function copyText(txt, label = '内容') {
   if (!txt) return;
+  const fallbackCopy = () => {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast(ok ? `已复制${label}！` : '请手动全选复制');
+    } catch (_) { showToast('请手动全选复制'); }
+  };
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(txt).then(() => showToast(`已复制${label}！`)).catch(() => showToast('请手动全选复制'));
+    navigator.clipboard.writeText(txt).then(() => showToast(`已复制${label}！`)).catch(fallbackCopy);
   } else {
-    showToast('请手动全选复制');
+    fallbackCopy();
   }
 }
 
