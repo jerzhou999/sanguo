@@ -99,31 +99,35 @@
     }
     .progress-wrap {
       width: 100%;
-      height: 20px;
+      height: 24px;
       background: #0f172a;
       border: 1px solid #334155;
-      border-radius: 10px;
+      border-radius: 12px;
       position: relative;
       overflow: hidden;
       margin-bottom: 10px;
+      flex-shrink: 0;
     }
     .progress-fill {
       height: 100%;
       width: 0%;
       background: linear-gradient(90deg, #f59e0b, #ef4444);
-      border-radius: 9px;
+      border-radius: 11px;
       transition: width 0.25s ease;
     }
     .progress-text {
       position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 11px;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      line-height: 22px;
+      text-align: center;
+      font-size: 12px;
       font-weight: 600;
       color: #f8fafc;
-      text-shadow: 0 1px 2px rgba(0,0,0,0.7);
+      text-shadow: 0 1px 2px rgba(0,0,0,0.75);
+      white-space: nowrap;
     }
     .board-container {
       width: 100%;
@@ -136,7 +140,7 @@
     }
     canvas {
       display: block;
-      border-radius: 12px;
+      border-radius: 4px;
       cursor: pointer;
     }
     .bomb-hint {
@@ -298,7 +302,7 @@
   <div class="app">
     <div class="header">
       <div class="title">经典五子连珠</div>
-      <div class="subtitle">开局送1💣 · 满100分再送</div>
+      <div class="subtitle">开局送1💣 · 满200分再送</div>
     </div>
 
     <div class="cards">
@@ -318,7 +322,7 @@
 
     <div class="progress-wrap">
       <div class="progress-fill" id="progressFill"></div>
-      <div class="progress-text" id="progressText">💣 距下一个免费炸弹：0 / 100 分</div>
+      <div class="progress-text" id="progressText">💣 距下一个免费炸弹：0 / 200 分</div>
     </div>
 
     <div class="board-container" id="boardContainer">
@@ -369,7 +373,7 @@
       const GRID_SIZE = 9;
       const INITIAL_BALLS = 5;
       const SPAWN_PER_TURN = 3;
-      const BOMB_SCORE_STEP = 100;
+      const BOMB_SCORE_STEP = 200;
       const INITIAL_BOMBS = 1;
       const STORAGE_BEST_KEY = 'classic_color_lines_web_best_v1';
 
@@ -571,12 +575,51 @@
         return res;
       }
 
-      function spawnBalls(count, useNext) {
+      // 温和防中心扎堆的分散加权选位：仍覆盖全部空格随机，但降低中心区和拥挤咽喉格的扎堆概率
+      function pickSpreadEmptyCell() {
         const empty = getEmptyCells();
+        if (empty.length === 0) return null;
+
+        const center = (GRID_SIZE - 1) / 2;
+        const orthoDirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+        const diagDirs = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+
+        let totalWeight = 0;
+        const weights = empty.map((cell) => {
+          let ortho = 0;
+          for (const [dr, dc] of orthoDirs) {
+            const nr = cell.r + dr, nc = cell.c + dc;
+            if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE && board[nr][nc] !== 0) {
+              ortho += 1;
+            }
+          }
+          let diag = 0;
+          for (const [dr, dc] of diagDirs) {
+            const nr = cell.r + dr, nc = cell.c + dc;
+            if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE && board[nr][nc] !== 0) {
+              diag += 1;
+            }
+          }
+          const distFromCenter = Math.max(Math.abs(cell.r - center), Math.abs(cell.c - center));
+          // 外圈略微提高权重，周围已有球的拥挤格降低权重
+          const w = (1 + 0.22 * distFromCenter) / (1 + ortho * 0.6 + diag * 0.22);
+          totalWeight += w;
+          return w;
+        });
+
+        let rnd = Math.random() * totalWeight;
+        for (let i = 0; i < empty.length; i++) {
+          rnd -= weights[i];
+          if (rnd <= 0) return empty[i];
+        }
+        return empty[empty.length - 1];
+      }
+
+      function spawnBalls(count, useNext) {
         const spawned = [];
-        for (let i = 0; i < count && empty.length > 0; i++) {
-          const idx = Math.floor(Math.random() * empty.length);
-          const cell = empty.splice(idx, 1)[0];
+        for (let i = 0; i < count; i++) {
+          const cell = pickSpreadEmptyCell();
+          if (!cell) break;
           const color = (useNext && nextColors[i]) ? nextColors[i] : randomColor();
           board[cell.r][cell.c] = color;
           spawnAnims.push({ r: cell.r, c: cell.c, progress: 0 });
@@ -825,7 +868,7 @@
       function update() {
         frameTime += 1;
         if (movingAnim) {
-          movingAnim.progress += 0.34;
+          movingAnim.progress += 0.48;
           if (movingAnim.progress >= 1) {
             movingAnim.progress = 0;
             movingAnim.stepIndex += 1;
@@ -862,13 +905,13 @@
         const total = boardPixelSize + BOARD_PAD * 2;
         ctx.clearRect(0, 0, total, total);
 
-        // 棋盘底框（浅灰边框，炸弹模式橙红高亮）
-        roundRectPath(0, 0, total, total, 12);
-        ctx.fillStyle = bombMode ? '#fed7aa' : '#cbd5e1';
-        ctx.fill();
-        ctx.strokeStyle = bombMode ? '#f97316' : '#94a3b8';
-        ctx.lineWidth = bombMode ? 3 : 2;
-        ctx.stroke();
+        // 经典 WinLinez 柔和银灰棋盘外框（炸弹模式橙红高亮）
+        ctx.fillStyle = bombMode ? '#ea580c' : '#52525b';
+        ctx.fillRect(0, 0, total, total);
+
+        // 棋盘底板（柔和经典灰 #c4c4c4）
+        ctx.fillStyle = '#c4c4c4';
+        ctx.fillRect(BOARD_PAD, BOARD_PAD, boardPixelSize, boardPixelSize);
 
         for (let r = 0; r < GRID_SIZE; r++) {
           for (let c = 0; c < GRID_SIZE; c++) {
@@ -876,21 +919,32 @@
             const y = BOARD_PAD + r * cellSize;
             const isSelected = selectedCell && selectedCell.r === r && selectedCell.c === c;
 
-            roundRectPath(x + 1.5, y + 1.5, cellSize - 3, cellSize - 3, 5);
-            ctx.fillStyle = isSelected ? '#eff6ff' : '#ffffff';
-            ctx.fill();
-            ctx.strokeStyle = '#cbd5e1';
+            // 紧贴直角方格底色
+            ctx.fillStyle = isSelected ? '#dbeafe' : '#c4c4c4';
+            ctx.fillRect(x, y, cellSize, cellSize);
+
+            // 经典微立体高光边（左上柔亮，右下柔暗）
+            ctx.fillStyle = isSelected ? '#eff6ff' : '#e2e2e2';
+            ctx.fillRect(x + 1, y + 1, cellSize - 2, 1.5);
+            ctx.fillRect(x + 1, y + 1, 1.5, cellSize - 2);
+
+            ctx.fillStyle = isSelected ? '#93c5fd' : '#9a9a9a';
+            ctx.fillRect(x + 1, y + cellSize - 2.5, cellSize - 2, 1.5);
+            ctx.fillRect(x + cellSize - 2.5, y + 1, 1.5, cellSize - 2);
+
+            // 清晰柔和的细直角网格线（横竖斜线一目了然）
+            ctx.strokeStyle = '#525252';
             ctx.lineWidth = 1;
-            ctx.stroke();
+            ctx.strokeRect(x + 0.5, y + 0.5, cellSize - 1, cellSize - 1);
 
             if (isSelected) {
               ctx.strokeStyle = '#2563eb';
-              ctx.lineWidth = 2.5;
-              ctx.stroke();
+              ctx.lineWidth = 2;
+              ctx.strokeRect(x + 1.5, y + 1.5, cellSize - 3, cellSize - 3);
             } else if (bombMode && board[r][c] > 0) {
               ctx.strokeStyle = '#ea580c';
               ctx.lineWidth = 2;
-              ctx.stroke();
+              ctx.strokeRect(x + 1.5, y + 1.5, cellSize - 3, cellSize - 3);
             }
 
             const color = board[r][c];
@@ -1012,7 +1066,7 @@
           playTone(440, 0.08, 'sine', 0.06);
           updateHUD();
         } else {
-          showToast('暂无炸弹，满100分或看广告可获得');
+          showToast('暂无炸弹，满200分或看广告可获得');
         }
       });
 
