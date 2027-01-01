@@ -479,7 +479,72 @@
     padding: 8px 18px; border-radius: 5px; font-size: 14px; font-family: var(--font-serif);
     z-index: 200; pointer-events: none; box-shadow: 0 6px 20px rgba(0,0,0,0.7);
   }
+
+  /* ================= MULTIPLAYER UI ================= */
+  .mp-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px; border-radius: 14px; font-size: 12px; font-weight: bold;
+    background: rgba(16, 48, 32, 0.85); border: 1px solid #5effb0; color: #9effcc;
+  }
+  .mp-pill.warn { background: rgba(68, 42, 12, 0.85); border-color: #f0cf7b; color: #ffe7a3; }
+  .mp-pill.err  { background: rgba(75, 18, 18, 0.85); border-color: #ff7b6b; color: #ffb4a8; }
+  .mp-turn-pill {
+    padding: 3px 10px; border-radius: 4px; font-size: 12.5px; font-weight: bold;
+    font-family: var(--font-serif); letter-spacing: 0.5px;
+    background: rgba(184,139,59,0.2); border: 1px solid var(--gold); color: #ffe699;
+  }
+  .mp-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+  .mp-tab { flex: 1; padding: 8px 12px; font-size: 13px; text-align: center; }
+  .mp-tab.active {
+    background: linear-gradient(180deg, #b8852b 0%, #6e4b10 100%);
+    color: #fff6d6; border-color: #ffe599;
+  }
+  .mp-panel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 720px) { .mp-panel-grid { grid-template-columns: 1fr; } }
+  .mp-card {
+    background: rgba(0,0,0,0.36); border: 1px solid rgba(184,139,59,0.42);
+    border-radius: 6px; padding: 12px 14px;
+  }
+  .mp-card h4 { margin: 0 0 8px; font-family: var(--font-serif); font-size: 17px; color: var(--gold); }
+  .mp-room-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 36px; font-weight: 900; letter-spacing: 10px;
+    color: #ffe694; text-align: center;
+    background: rgba(10,6,3,0.75); border: 2px dashed var(--gold);
+    border-radius: 6px; padding: 10px 0 10px 10px; margin: 10px 0;
+    user-select: text;
+  }
+  .mp-textarea {
+    width: 100%; min-height: 68px; max-height: 110px; resize: vertical;
+    background: #100905; color: #e8d5b0; border: 1px solid var(--panel-border);
+    border-radius: 4px; padding: 6px 8px; font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    user-select: text;
+  }
+  .mp-status-box {
+    margin-top: 10px; padding: 8px 12px; border-radius: 5px;
+    background: rgba(0,0,0,0.45); border: 1px solid rgba(184,139,59,0.35);
+    font-size: 12.5px; color: var(--text-main); line-height: 1.5;
+  }
+  .faction-card.taken {
+    opacity: 0.48; cursor: not-allowed; filter: grayscale(0.4);
+  }
+  .hud-side.my-side .hud-portrait {
+    border-color: #7df2a4;
+    box-shadow: 0 0 16px rgba(125, 242, 164, 0.7);
+  }
+  .my-tag {
+    display: inline-block; font-size: 10.5px; padding: 1px 6px; border-radius: 3px;
+    background: rgba(46, 139, 87, 0.85); color: #eafff2; font-weight: bold;
+    vertical-align: middle; margin: 0 4px;
+  }
+  .opp-tag {
+    display: inline-block; font-size: 10.5px; padding: 1px 6px; border-radius: 3px;
+    background: rgba(168, 45, 35, 0.85); color: #ffece9; font-weight: bold;
+    vertical-align: middle; margin: 0 4px;
+  }
 </style>
+
 </head>
 <body>
 
@@ -495,6 +560,7 @@
 
   <div class="title-actions">
     <button class="title-btn primary" onclick="openCampaignSetup()">⚔️ 一统天下（34城战役）</button>
+    <button class="title-btn primary" style="background:linear-gradient(180deg,#1f735b 0%,#0f3d30 100%);border-color:#7df2a4;" onclick="openOnlineLobby()">🌐 双人联机争霸（34城）</button>
     <button class="title-btn" onclick="openSkirmishSetup()">🔥 百人斩快速对战</button>
     <button class="title-btn" onclick="openGallery()">📖 百将名将录 (100人)</button>
     <button id="btn-continue" class="title-btn hidden" onclick="loadCampaign()">📜 继续上次霸业</button>
@@ -511,11 +577,14 @@
       <select id="quick-city-jump" onchange="jumpToCity(this.value)" title="快速定位我方城池"></select>
     </div>
     <div class="top-bar-right">
+      <span id="mp-turn-pill" class="mp-turn-pill hidden">第1月 · 我方回合</span>
+      <button id="btn-mp-end-turn" class="primary hidden" onclick="mpEndMyTurn()">✅ 结束本回合</button>
+      <span id="mp-status-pill" class="mp-pill hidden">🟢 已联机</span>
       <button id="btn-map-pause" onclick="toggleMapPause()">⏸ 暂停</button>
       <button id="btn-map-speed" onclick="toggleMapSpeed()">⏩ 1x</button>
       <button onclick="openGallery()">📖 百将录</button>
-      <button onclick="saveCampaign(true)">💾 存档</button>
-      <button onclick="openSkirmishSetup()">⚔️ 快速对战</button>
+      <button id="btn-map-save" onclick="saveCampaign(true)">💾 存档</button>
+      <button id="btn-map-skirmish" onclick="openSkirmishSetup()">⚔️ 快速对战</button>
       <button onclick="backToTitle()">🏠 主菜单</button>
     </div>
   </div>
@@ -1062,7 +1131,15 @@ function showScreen(id) {
 }
 
 function backToTitle() {
-  if (campaign) saveCampaign(false);
+  if (isOnlineCampaign()) {
+    MP.disconnect(false);
+    campaign = null;
+    siege = null;
+    pvpSiege = null;
+    battle = null;
+  } else if (campaign) {
+    saveCampaign(false);
+  }
   showScreen('screen-title');
   initTitle();
 }
@@ -1143,7 +1220,7 @@ function startNewCampaign(factionId) {
 }
 
 function saveCampaign(notify) {
-  if (!campaign) return;
+  if (!campaign || isOnlineCampaign()) return;
   localStorage.setItem('sg2_v2_campaign_save', JSON.stringify(campaign));
   if (notify) showToast('霸业进度已保存！');
 }
@@ -1268,11 +1345,14 @@ function getCityGarrison(cityId) {
 
 function updateMapTopBar() {
   if (!campaign) return;
+  const online = isOnlineCampaign();
   const fac = FACTIONS[campaign.playerFaction];
   const badge = document.getElementById('map-faction-badge');
-  badge.textContent = fac.name;
+  badge.textContent = online ? `${MP.isHost ? 'P1房主' : 'P2客机'} · ${fac.name}` : fac.name;
   badge.style.background = fac.color;
-  document.getElementById('map-date').textContent = `公元${campaign.year}年 ${campaign.month}月${campaign.day}日`;
+  document.getElementById('map-date').textContent = online
+    ? `公元${campaign.year}年 ${campaign.month}月 (第${campaign.mp.turn}回合)`
+    : `公元${campaign.year}年 ${campaign.month}月${campaign.day}日`;
   const myCities = Object.values(campaign.cities).filter(c => c.owner === campaign.playerFaction);
   const myGens = Object.values(campaign.generals).filter(g => g.faction === campaign.playerFaction && g.status !== 'prisoner').length;
   document.getElementById('map-summary').textContent = `城池: ${myCities.length}/34 · 麾下名将: ${myGens}`;
@@ -1280,6 +1360,36 @@ function updateMapTopBar() {
   const sel = document.getElementById('quick-city-jump');
   sel.innerHTML = `<option value="">📍 定位我方城池...</option>` +
     myCities.map(c => `<option value="${c.id}" ${c.id===selectedCityId?'selected':''}>${c.name}（${c.region}）</option>`).join('');
+
+  // Toggle Single-player vs Online top-bar controls
+  document.getElementById('btn-map-pause').classList.toggle('hidden', online);
+  document.getElementById('btn-map-speed').classList.toggle('hidden', online);
+  document.getElementById('btn-map-save').classList.toggle('hidden', online);
+  document.getElementById('btn-map-skirmish').classList.toggle('hidden', online);
+  document.getElementById('mp-status-pill').classList.toggle('hidden', !online);
+  const turnPill = document.getElementById('mp-turn-pill');
+  const endBtn = document.getElementById('btn-mp-end-turn');
+  if (online) {
+    turnPill.classList.remove('hidden');
+    const ph = campaign.mp.phase;
+    const mine = isMyTurn();
+    if (ph === 'resolve') {
+      turnPill.textContent = '⚔️ 月度行军与战事结算中...';
+      turnPill.style.borderColor = '#ff9e7d';
+    } else if (mine) {
+      turnPill.textContent = `🚩 我方回合（${fac.name}）— 请内政/出征`;
+      turnPill.style.borderColor = '#7df2a4';
+    } else {
+      const oppFac = FACTIONS[MP.isHost ? campaign.mp.p2Faction : campaign.mp.p1Faction];
+      turnPill.textContent = `⏳ 等待对手（${oppFac.name}）结束回合...`;
+      turnPill.style.borderColor = '#f0cf7b';
+    }
+    endBtn.classList.toggle('hidden', !mine);
+    endBtn.disabled = !mine;
+  } else {
+    turnPill.classList.add('hidden');
+    endBtn.classList.add('hidden');
+  }
   renderMapLegend();
 }
 
@@ -1287,10 +1397,22 @@ function updateMapHint() {
   const hint = document.getElementById('map-hint');
   if (!hint || !campaign || !selectedCityId) return;
   const city = campaign.cities[selectedCityId];
+  if (isOnlineCampaign() && !isMyTurn()) {
+    const ph = campaign.mp.phase;
+    if (ph === 'resolve') {
+      hint.innerHTML = `<b style="color:#ff9e7d">【月度结算中】</b>各路大军正在行军交锋，遭遇玩家部队将立即进入<b>实时双人对战</b>！`;
+    } else {
+      const oppFac = FACTIONS[MP.isHost ? campaign.mp.p2Faction : campaign.mp.p1Faction];
+      hint.innerHTML = `<b style="color:#f0cf7b">【等待对手】</b>当前为 <b>${oppFac.name}</b> 的行动回合，你可以先缩放地图观察敌情。`;
+    }
+    return;
+  }
   if (marchMode && selectedGeneralIds.length) {
     const names = selectedGeneralIds.map(id => campaign.generals[id]?.name).filter(Boolean).join('、');
     const cost = selectedGeneralIds.length * 30;
     hint.innerHTML = `<b style="color:#5effb0">【出征模式】</b>自<b>${city.name}</b>派出 <b>${selectedGeneralIds.length}将</b>（${names}，粮饷${cost}金）— 请直接点击地图上<b style="color:#ffe285">高亮的相邻城池</b>发兵！（右键或点「取消出征」退出）`;
+  } else if (isOnlineCampaign()) {
+    hint.innerHTML = `<b style="color:#7df2a4">【你的回合】</b>可对各城执行内政、征兵、劝降或勾选武将出征；全部安排妥当后点击右上角 <b>「✅ 结束本回合」</b>！`;
   } else {
     hint.textContent = '滚轮缩放 / 拖拽平移；在右侧直接勾选多名武将（最多5人），点「出征」后直接点击地图上高亮的相邻城池发兵！';
   }
@@ -1301,6 +1423,7 @@ function renderCitySidebar() {
   const city = campaign.cities[selectedCityId];
   const fac = FACTIONS[city.owner];
   const isMine = city.owner === campaign.playerFaction;
+  const canAct = isMine && (!isOnlineCampaign() || isMyTurn());
   const ym = curYearMonth();
 
   document.getElementById('side-city-name').textContent = city.name;
@@ -1334,16 +1457,16 @@ function renderCitySidebar() {
   const btnDev = document.getElementById('btn-dev');
   const btnRec = document.getElementById('btn-rec');
   btnDev.textContent = devDone ? '🏛️ 内政(本月已办)' : '🏛️ 内政开发(120金)';
-  btnDev.disabled = devDone || city.gold < 120;
+  btnDev.disabled = !canAct || devDone || city.gold < 120;
   btnRec.textContent = recDone ? '🛡️ 征兵(本月已办)' : '🛡️ 征兵休整(90金)';
-  btnRec.disabled = recDone || !gens.length || city.gold < 90;
+  btnRec.disabled = !canAct || recDone || !gens.length || city.gold < 90;
 
   const btnMarch = document.getElementById('btn-march');
   const selCnt = selectedGeneralIds.length;
   btnMarch.textContent = marchMode ? `✖ 取消出征(${selCnt}将)` : `🚩 出征 (${selCnt}将)`;
   btnMarch.classList.toggle('active-cmd', marchMode);
-  btnMarch.disabled = !gens.length;
-  document.getElementById('btn-persuade').disabled = !city.prisoners.length;
+  btnMarch.disabled = !canAct || !gens.length;
+  document.getElementById('btn-persuade').disabled = !canAct || !city.prisoners.length;
 
   const squadBar = document.getElementById('side-squad-bar');
   squadBar.classList.toggle('hidden', !isMine || !gens.length);
@@ -1458,27 +1581,56 @@ function clearSidebarSelection() {
   marchMode = false;
   renderCitySidebar();
 }
-function changeSelectedGenTroop(v) { if (selectedGeneralId && campaign) { campaign.generals[selectedGeneralId].troop = v; renderCitySidebar(); } }
-function changeSelectedGenForm(v)  { if (selectedGeneralId && campaign) { campaign.generals[selectedGeneralId].formation = v; renderCitySidebar(); } }
-
-function rewardGeneral(gid) {
-  const c = campaign.cities[selectedCityId];
-  const g = campaign.generals[gid];
-  if (!c || !g || c.owner !== campaign.playerFaction) return;
-  if (c.gold < 40) return showToast('赏赐需要 40 金！');
-  c.gold -= 40;
-  g.loyalty = Math.min(100, g.loyalty + 12);
-  addMapLog(`【赏赐】重赏 ${g.name}，其忠诚提升至 ${Math.floor(g.loyalty)}。`);
-  showToast(`${g.name} 感激涕零，忠诚 +12！`);
+function changeSelectedGenTroop(v) {
+  if (!selectedGeneralId || !campaign) return;
+  if (isOnlineCampaign()) {
+    if (!isMyTurn()) return showToast('请等待你的回合再调整兵种');
+    if (!MP.isHost) { MP.send({ type: 'camp_act', act: 'troop', genId: selectedGeneralId, val: v }); return; }
+  }
+  campaign.generals[selectedGeneralId].troop = v;
   renderCitySidebar();
+  if (isOnlineCampaign()) mpSyncCampaign();
+}
+function changeSelectedGenForm(v) {
+  if (!selectedGeneralId || !campaign) return;
+  if (isOnlineCampaign()) {
+    if (!isMyTurn()) return showToast('请等待你的回合再调整阵型');
+    if (!MP.isHost) { MP.send({ type: 'camp_act', act: 'form', genId: selectedGeneralId, val: v }); return; }
+  }
+  campaign.generals[selectedGeneralId].formation = v;
+  renderCitySidebar();
+  if (isOnlineCampaign()) mpSyncCampaign();
 }
 
-function cityDevelop() {
-  const c = campaign.cities[selectedCityId];
+function rewardGeneral(gid, cityIdOverride = null, actorFaction = null) {
+  if (isOnlineCampaign() && !actorFaction) {
+    if (!isMyTurn()) return showToast('⏳ 当前不是你的回合！');
+    if (!MP.isHost) { MP.send({ type: 'camp_act', act: 'reward', cityId: selectedCityId, genId: gid }); return; }
+  }
+  const fac = actorFaction || campaign.playerFaction;
+  const c = campaign.cities[cityIdOverride || selectedCityId];
+  const g = campaign.generals[gid];
+  if (!c || !g || c.owner !== fac) return;
+  if (c.gold < 40) return !actorFaction && showToast('赏赐需要 40 金！');
+  c.gold -= 40;
+  g.loyalty = Math.min(100, g.loyalty + 12);
+  addMapLog(`【赏赐】${FACTIONS[fac].name}重赏 ${g.name}，其忠诚提升至 ${Math.floor(g.loyalty)}。`);
+  if (!actorFaction) showToast(`${g.name} 感激涕零，忠诚 +12！`);
+  renderCitySidebar();
+  if (isOnlineCampaign() && MP.isHost) mpSyncCampaign();
+}
+
+function cityDevelop(cityIdOverride = null, actorFaction = null) {
+  if (isOnlineCampaign() && !actorFaction) {
+    if (!isMyTurn()) return showToast('⏳ 当前不是你的回合！');
+    if (!MP.isHost) { MP.send({ type: 'camp_act', act: 'develop', cityId: selectedCityId }); return; }
+  }
+  const fac = actorFaction || campaign.playerFaction;
+  const c = campaign.cities[cityIdOverride || selectedCityId];
   const ym = curYearMonth();
-  if (c.owner !== campaign.playerFaction) return;
-  if (c.devMonth === ym) return showToast('本城本月已完成内政开发，请下月再行治理');
-  if (c.gold < 120) return showToast('金钱不足（需要120金）');
+  if (!c || c.owner !== fac) return;
+  if (c.devMonth === ym) return !actorFaction && showToast('本城本月已完成内政开发，请下月再行治理');
+  if (c.gold < 120) return !actorFaction && showToast('金钱不足（需要120金）');
   const bestPol = getCityGarrison(c.id).reduce((m, g) => Math.max(m, g.int), 60);
   const bonus = bestPol >= 90 ? 1.35 : (bestPol >= 80 ? 1.18 : 1.0);
   const defAdd = Math.round(12 * bonus);
@@ -1491,16 +1643,22 @@ function cityDevelop() {
   c.pop = Math.min(c.maxPop, c.pop + popAdd);
   addMapLog(`【内政】${c.name}劝课农桑修缮城池，城防+${defAdd}、商业+${comAdd}、预备兵+${popAdd}。`);
   renderCitySidebar();
+  if (isOnlineCampaign() && MP.isHost) mpSyncCampaign();
 }
 
-function cityRecruit() {
-  const c = campaign.cities[selectedCityId];
+function cityRecruit(cityIdOverride = null, actorFaction = null) {
+  if (isOnlineCampaign() && !actorFaction) {
+    if (!isMyTurn()) return showToast('⏳ 当前不是你的回合！');
+    if (!MP.isHost) { MP.send({ type: 'camp_act', act: 'recruit', cityId: selectedCityId }); return; }
+  }
+  const fac = actorFaction || campaign.playerFaction;
+  const c = campaign.cities[cityIdOverride || selectedCityId];
   const ym = curYearMonth();
-  if (c.owner !== campaign.playerFaction) return;
-  if (c.recMonth === ym) return showToast('本城本月已征兵休整过，请下月再行补员');
+  if (!c || c.owner !== fac) return;
+  if (c.recMonth === ym) return !actorFaction && showToast('本城本月已征兵休整过，请下月再行补员');
   const gens = getCityGarrison(c.id);
-  if (!gens.length) return showToast('城中无将可补员');
-  if (c.gold < 90) return showToast('金钱不足（需要90金）');
+  if (!gens.length) return !actorFaction && showToast('城中无将可补员');
+  if (c.gold < 90) return !actorFaction && showToast('金钱不足（需要90金）');
   c.gold -= 90;
   c.recMonth = ym;
   let totalAdded = 0;
@@ -1512,9 +1670,11 @@ function cityRecruit() {
   });
   addMapLog(`【休整】${c.name}点兵休整，补充兵力 ${totalAdded} 人，诸将伤势恢复！`);
   renderCitySidebar();
+  if (isOnlineCampaign() && MP.isHost) mpSyncCampaign();
 }
 
 function persuadePrisoners() {
+  if (isOnlineCampaign() && !isMyTurn()) return showToast('⏳ 当前不是你的回合！');
   const c = campaign.cities[selectedCityId];
   if (c.owner !== campaign.playerFaction || !c.prisoners.length) return;
   const ym = curYearMonth();
@@ -1523,15 +1683,20 @@ function persuadePrisoners() {
   persuadeOne(avail);
 }
 
-function persuadeOne(gid) {
-  const c = campaign.cities[selectedCityId];
-  if (c.owner !== campaign.playerFaction) return;
+function persuadeOne(gid, cityIdOverride = null, actorFaction = null) {
+  if (isOnlineCampaign() && !actorFaction) {
+    if (!isMyTurn()) return showToast('⏳ 当前不是你的回合！');
+    if (!MP.isHost) { MP.send({ type: 'camp_act', act: 'persuade', cityId: selectedCityId, genId: gid }); return; }
+  }
+  const fac = actorFaction || campaign.playerFaction;
+  const c = campaign.cities[cityIdOverride || selectedCityId];
+  if (!c || c.owner !== fac) return;
   const idx = c.prisoners.indexOf(gid);
   if (idx === -1) return;
   const g = campaign.generals[gid];
   const ym = curYearMonth();
-  if (g.lastPersuadeYm === ym) return showToast(`${g.name} 本月已劝降过，请下月再试`);
-  if (c.gold < 150) return showToast('劝降礼金需要 150 金！');
+  if (g.lastPersuadeYm === ym) return !actorFaction && showToast(`${g.name} 本月已劝降过，请下月再试`);
+  if (c.gold < 150) return !actorFaction && showToast('劝降礼金需要 150 金！');
 
   const info = calcPersuadeChance(c, g);
   c.gold -= 150;
@@ -1540,15 +1705,15 @@ function persuadeOne(gid) {
 
   if (roll < info.pct) {
     c.prisoners.splice(idx, 1);
-    g.faction = campaign.playerFaction; g.status = 'city'; g.city = c.id;
+    g.faction = fac; g.status = 'city'; g.city = c.id;
     g.hp = Math.round(g.maxHp * 0.85); g.mp = Math.round(g.maxMp * 0.8);
     g.soldiers = Math.min(g.maxSoldiers, 20);
-    // Initial loyalty depends on affinity with player's leader!
-    const dist = affinityDist(g.affinity, getFactionAffinity(campaign.playerFaction));
+    const dist = affinityDist(g.affinity, getFactionAffinity(fac));
     g.loyalty = Math.max(52, Math.min(88, Math.round(86 - dist * 0.45)));
-    addMapLog(`【招降成功】${info.persuader ? info.persuader.name + '晓以大义，' : ''}${g.name}（相性${g.affinity}·${info.affInfo.label}）归降${FACTIONS[campaign.playerFaction].name}！`);
-    showToast(`🎉 ${g.name} 已归降麾下！（初始忠诚 ${g.loyalty}）`);
-    SFX.victory(); updateMapTopBar(); renderCitySidebar();
+    addMapLog(`【招降成功】${info.persuader ? info.persuader.name + '晓以大义，' : ''}${g.name}（相性${g.affinity}·${info.affInfo.label}）归降${FACTIONS[fac].name}！`);
+    if (!actorFaction) { showToast(`🎉 ${g.name} 已归降麾下！（初始忠诚 ${g.loyalty}）`); SFX.victory(); }
+    else if (isOnlineCampaign() && MP.isHost) MP.send({ type: 'toast', msg: `🎉 ${g.name} 已归降麾下！（初始忠诚 ${g.loyalty}）` });
+    updateMapTopBar(); renderCitySidebar();
   } else {
     const loyDrop = Math.max(3, Math.min(11, Math.round(5 + ((info.persuader?.int || 65) - 65) * 0.08 - (info.affInfo.dist > 45 ? 2 : 0))));
     g.loyalty = Math.max(15, g.loyalty - loyDrop);
@@ -1557,27 +1722,36 @@ function persuadeOne(gid) {
       : (g.loyalty > 70 ? ['忠臣不事二主，容某再思！', '旧主待我不薄，恕难从命。'] : ['此事干系重大，容我再斟酌几日……']);
     const q = quotes[Math.floor(Math.random() * quotes.length)];
     addMapLog(`【劝降未果】${g.name}拒降：「${q}」（忠诚-${loyDrop}，降至${Math.floor(g.loyalty)}）`);
-    showToast(`${g.name} 婉拒了劝降（忠诚 -${loyDrop}，下月可再劝）`);
+    if (!actorFaction) showToast(`${g.name} 婉拒了劝降（忠诚 -${loyDrop}，下月可再劝）`);
+    else if (isOnlineCampaign() && MP.isHost) MP.send({ type: 'toast', msg: `${g.name} 婉拒了劝降（忠诚 -${loyDrop}）` });
     renderCitySidebar();
   }
+  if (isOnlineCampaign() && MP.isHost) mpSyncCampaign();
 }
 
-function releasePrisoner(gid) {
-  const c = campaign.cities[selectedCityId];
-  if (c.owner !== campaign.playerFaction) return;
+function releasePrisoner(gid, cityIdOverride = null, actorFaction = null) {
+  if (isOnlineCampaign() && !actorFaction) {
+    if (!isMyTurn()) return showToast('⏳ 当前不是你的回合！');
+    if (!MP.isHost) { MP.send({ type: 'camp_act', act: 'release', cityId: selectedCityId, genId: gid }); return; }
+  }
+  const fac = actorFaction || campaign.playerFaction;
+  const c = campaign.cities[cityIdOverride || selectedCityId];
+  if (!c || c.owner !== fac) return;
   const idx = c.prisoners.indexOf(gid);
   if (idx === -1) return;
   c.prisoners.splice(idx, 1);
   const g = campaign.generals[gid];
   const fb = Object.values(campaign.cities).find(x => x.owner === g.faction);
   if (fb) { g.status = 'city'; g.city = fb.id; g.hp = Math.round(g.maxHp * 0.6); }
-  else { g.status = 'city'; g.city = c.id; g.faction = campaign.playerFaction; g.loyalty = 65; }
-  addMapLog(`【释放】释放了在押俘虏 ${g.name}。`);
+  else { g.status = 'city'; g.city = c.id; g.faction = fac; g.loyalty = 65; }
+  addMapLog(`【释放】${FACTIONS[fac].name}释放了在押俘虏 ${g.name}。`);
   renderCitySidebar();
+  if (isOnlineCampaign() && MP.isHost) mpSyncCampaign();
 }
 
 // ==================== DIRECT MAIN-SCREEN MULTI-GENERAL MARCH (NO MODAL!) ====================
 function startMarchMode() {
+  if (isOnlineCampaign() && !isMyTurn()) return showToast('⏳ 当前不是你的回合！');
   const c = campaign.cities[selectedCityId];
   if (!c || c.owner !== campaign.playerFaction) return;
   if (marchMode) {
@@ -1690,7 +1864,13 @@ mapCanvas.addEventListener('click', (e) => {
       const squad = [...selectedGeneralIds];
       marchMode = false;
       selectedGeneralIds = [];
-      dispatchArmy(squad, fromC.id, clickedCity.id);
+      if (isOnlineCampaign() && !MP.isHost) {
+        MP.send({ type: 'camp_act', act: 'march', generalIds: squad, fromCity: fromC.id, toCity: clickedCity.id });
+        showToast(`🚩 已下达出征指令，等待月度结算发兵！`);
+      } else {
+        dispatchArmy(squad, fromC.id, clickedCity.id);
+        if (isOnlineCampaign()) mpSyncCampaign();
+      }
       renderCitySidebar();
       return;
     } else {
@@ -1713,7 +1893,13 @@ function mapLoop(ts) {
   const dt = Math.min(0.05, (ts - lastMapTs) / 1000);
   lastMapTs = ts;
   if (!campaign) return;
-  if (!mapPaused) updateCampaignSim(dt * mapSpeed);
+  if (isOnlineCampaign()) {
+    if (MP.isHost && campaign.mp.phase === 'resolve' && !mpResolvePaused) {
+      mpUpdateResolveSim(dt);
+    }
+  } else {
+    if (!mapPaused) updateCampaignSim(dt * mapSpeed);
+  }
   drawMap(ts);
 }
 
@@ -1795,7 +1981,10 @@ function updateCampaignSim(dt) {
 }
 
 function aiStrategicTick() {
-  const aiFactions = Object.keys(FACTIONS).filter(f => f !== campaign.playerFaction);
+  const humanFactions = isOnlineCampaign()
+    ? [campaign.mp.p1Faction, campaign.mp.p2Faction]
+    : [campaign.playerFaction];
+  const aiFactions = Object.keys(FACTIONS).filter(f => !humanFactions.includes(f));
   aiFactions.forEach(fid => {
     if (Math.random() > 0.28) return;
     const myCities = Object.values(campaign.cities).filter(c => c.owner === fid);
@@ -1986,9 +2175,12 @@ function openSiegeSelectionModal() {
       <div style="font-size:12.5px;color:var(--gold);">📜 军师技（本阵军师：<b>${strategist.name}</b> · 智力 ${strategist.int}）— 择一发动：</div>
       <div class="tactic-pick-grid">${tacticPills}</div>
     </div>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:8px;flex-wrap:wrap;">
       <button onclick="retreatWholeSiege()">↩️ 全军撤退</button>
-      <button class="primary" style="padding:10px 28px;font-size:15px;" onclick="launchSiegeRound()">⚔️ 派【${curP.name}】出阵迎敌！</button>
+      <div style="display:flex;gap:8px;">
+        ${isOnlineCampaign() ? `<button onclick="autoResolveAiSiege()" title="快速演算与AI的战斗，免让对手久等">⚡ 快速演算(对AI)</button>` : ''}
+        <button class="primary" style="padding:10px 28px;font-size:15px;" onclick="launchSiegeRound()">⚔️ 派【${curP.name}】出阵迎敌！</button>
+      </div>
     </div>
   `);
 }
@@ -2094,11 +2286,12 @@ function finishSiege(playerWon, wasFullRetreat=false) {
   }
 
   mapPaused = false;
+  const finishCb = isOnlineCampaign() ? 'mpOnAiSiegeFinished()' : 'closeModal();enterMapScreen();checkCampaignVictory()';
   openModal(`
     <div class="modal-title"><span>${playerWon ? '🏆 战役大捷 · 战后结算' : '↩️ 战役结束 · 战后结算'}</span></div>
     <div style="line-height:2;font-size:14px;margin:10px 0 16px;">${summaryLines.join('')}</div>
     <div style="text-align:center;">
-      <button class="primary" style="padding:9px 26px;" onclick="closeModal();enterMapScreen();checkCampaignVictory()">返回大地图</button>
+      <button class="primary" style="padding:9px 26px;" onclick="${finishCb}">返回大地图</button>
     </div>
   `);
 }
@@ -2404,13 +2597,21 @@ function startBattle(cfg) {
   const eGen = makeFighter(eSrc, 'enemy', cfg.enemyTroop || eSrc.troop, cfg.enemyFormation, eCount);
   if (cfg.mode === 'skirmish') { pGen.mp = 45; eGen.mp = 35; }
 
-  // Apply Strategist Tactic (军师技)
+  const isPvp = !!cfg.isPvp;
+  // Apply Strategist Tactic (军师技) — both sides in PvP!
   const tacId = cfg.playerTactic || (cfg.mode === 'skirmish' ? getUnlockedTactics(pGen.int).slice(-1)[0]?.id : 'steady');
   const tacObj = STRATEGIST_TACTICS.find(t => t.id === tacId) || STRATEGIST_TACTICS[0];
   if (tacId === 'steady')  pGen.soldierHpMult = 1.14;
   if (tacId === 'boost')   pGen.soldierAtkMult = 1.15;
   if (tacId === 'morale')  pGen.mp = Math.min(pGen.maxMp, pGen.mp + 20);
   if (tacId === 'discord') { eGen.mp = Math.max(0, eGen.mp - 20); eGen.atkMult = 0.90; }
+
+  const eTacId = isPvp ? (cfg.enemyTactic || 'steady') : null;
+  const eTacObj = eTacId ? (STRATEGIST_TACTICS.find(t => t.id === eTacId) || STRATEGIST_TACTICS[0]) : null;
+  if (eTacId === 'steady')  eGen.soldierHpMult = 1.14;
+  if (eTacId === 'boost')   eGen.soldierAtkMult = 1.15;
+  if (eTacId === 'morale')  eGen.mp = Math.min(eGen.maxMp, eGen.mp + 20);
+  if (eTacId === 'discord') { pGen.mp = Math.max(0, pGen.mp - 20); pGen.atkMult = 0.90; }
 
   // Apply City Defense Bonus (守城城防加护)
   const cityDef = cfg.cityDef || 0;
@@ -2421,33 +2622,51 @@ function startBattle(cfg) {
   }
 
   battle = {
-    cfg, pGen, eGen,
+    cfg, pGen, eGen, isPvp,
     tacticId: tacId,
+    eTacticId: eTacId,
     recoverTimer: 5.0,
+    eRecoverTimer: 5.0,
     ambushDone: false,
+    eAmbushDone: false,
     defSide, cityDef,
     towerTimer: (defSide && cityDef >= 100) ? 10.0 : 999,
     soldiers: [...spawnSoldiers(pGen, pCount), ...spawnSoldiers(eGen, eCount)],
     projectiles: [], effects: [], floats: [],
     timer: 99, elapsed: 0, speed: 1, finished: false, shake: 0, cutinTimer: 0, aiSkillCd: 5.0,
+    pvpSyncAcc: 0,
     clouds: Array.from({length: 5}, (_,i) => ({ x: i*240 + Math.random()*80, y: 26 + Math.random()*42, s: 0.7 + Math.random()*0.6 }))
   };
 
   // Show Battle Tactic & Counter Banner
   const banner = document.getElementById('battle-tactic-banner');
-  const parts = [`📜 军师技：${tacObj.name}`];
+  const parts = isPvp
+    ? [`🌐 实时联机对战 · P1军师技:${tacObj.name} vs P2军师技:${eTacObj.name}`]
+    : [`📜 军师技：${tacObj.name}`];
   if (pGen.troop.counters === eGen.troop.id) parts.push(`🔺 ${pGen.troop.name}克制${eGen.troop.name}`);
-  else if (eGen.troop.counters === pGen.troop.id) parts.push(`🔻 被${eGen.troop.name}克制`);
-  if (defSide && cityDef >= 100) parts.push(`🏰 ${defSide==='player'?'我方':'敌方'}城防箭楼加护`);
+  else if (eGen.troop.counters === pGen.troop.id) parts.push(`🔺 ${eGen.troop.name}克制${pGen.troop.name}`);
+  if (defSide && cityDef >= 100) parts.push(`🏰 ${defSide==='player'?pGen.name:eGen.name}享城防箭楼加护`);
   banner.textContent = parts.join('  ·  ');
   banner.classList.remove('hidden');
 
   document.getElementById('hud-p-img').src = PORTRAITS[pGen.id];
   document.getElementById('hud-e-img').src = PORTRAITS[eGen.id];
-  document.getElementById('hud-p-name').textContent = pGen.name;
-  document.getElementById('hud-e-name').textContent = eGen.name;
-  document.getElementById('btn-b-speed').textContent = '1x';
-  setPlayerOrder('charge');
+  const leftSide = document.querySelector('.hud-side.left');
+  const rightSide = document.querySelector('.hud-side.right');
+  leftSide.classList.toggle('my-side', !isPvp || MP.isHost);
+  rightSide.classList.toggle('my-side', isPvp && !MP.isHost);
+  if (isPvp) {
+    document.getElementById('hud-p-name').innerHTML = `${pGen.name}<span class="${MP.isHost?'my-tag':'opp-tag'}">${MP.isHost?'我方·P1':'对手·P1'}</span>`;
+    document.getElementById('hud-e-name').innerHTML = `<span class="${!MP.isHost?'my-tag':'opp-tag'}">${!MP.isHost?'我方·P2':'对手·P2'}</span>${eGen.name}`;
+  } else {
+    document.getElementById('hud-p-name').textContent = pGen.name;
+    document.getElementById('hud-e-name').textContent = eGen.name;
+  }
+  const spdBtn = document.getElementById('btn-b-speed');
+  spdBtn.textContent = '1x';
+  spdBtn.disabled = isPvp;
+  ['charge', 'hold', 'retreat'].forEach(k => document.getElementById('cmd-' + k).classList.toggle('active-cmd', k === 'charge'));
+  document.getElementById('cmd-gen-charge').classList.remove('active-cmd');
   updateSkillButtons();
   updateBattleHud();
 
@@ -2457,23 +2676,35 @@ function startBattle(cfg) {
 }
 
 function toggleBattleSpeed() {
-  if (!battle) return;
+  if (!battle || battle.isPvp) return;
   battle.speed = battle.speed === 1 ? 2 : 1;
   document.getElementById('btn-b-speed').textContent = `${battle.speed}x`;
 }
 function setPlayerOrder(ord) {
-  if (!battle) return;
+  if (!battle || battle.finished) return;
+  if (battle.isPvp && !MP.isHost) {
+    battle.eGen.order = ord;
+    ['charge', 'hold', 'retreat'].forEach(k => document.getElementById('cmd-' + k).classList.toggle('active-cmd', k === ord));
+    MP.send({ type: 'pvp_cmd', cmd: 'order', val: ord });
+    return;
+  }
   battle.pGen.order = ord;
   ['charge', 'hold', 'retreat'].forEach(k => document.getElementById('cmd-' + k).classList.toggle('active-cmd', k === ord));
 }
 function toggleGenCharge() {
-  if (!battle) return;
+  if (!battle || battle.finished) return;
+  if (battle.isPvp && !MP.isHost) {
+    battle.eGen.genCharge = !battle.eGen.genCharge;
+    document.getElementById('cmd-gen-charge').classList.toggle('active-cmd', battle.eGen.genCharge);
+    MP.send({ type: 'pvp_cmd', cmd: 'genCharge', val: battle.eGen.genCharge });
+    return;
+  }
   battle.pGen.genCharge = !battle.pGen.genCharge;
   document.getElementById('cmd-gen-charge').classList.toggle('active-cmd', battle.pGen.genCharge);
 }
 function updateSkillButtons() {
   if (!battle) return;
-  const p = battle.pGen;
+  const p = (battle.isPvp && !MP.isHost) ? battle.eGen : battle.pGen;
   p.skills.forEach((sk, idx) => {
     const btn = document.getElementById('btn-skill-' + (idx + 1));
     const cd = p.skillCds[idx] || 0;
@@ -2499,6 +2730,13 @@ function updateSkillButtons() {
 }
 function castPlayerSkill(idx) {
   if (!battle || battle.finished || battle.cutinTimer > 0) return;
+  if (battle.isPvp && !MP.isHost) {
+    const p = battle.eGen;
+    const sk = p.skills[idx];
+    if (!sk || p.mp < sk.cost || (p.skillCds[idx] || 0) > 0 || (p.globalSkillCd || 0) > 0) return;
+    MP.send({ type: 'pvp_cmd', cmd: 'skill', val: idx });
+    return;
+  }
   const p = battle.pGen;
   const sk = p.skills[idx];
   if (!sk || p.mp < sk.cost) return;
@@ -2518,15 +2756,10 @@ function triggerSkill(caster, target, sk, skIdx = -1) {
   battle.shake = 14;
   SFX.skill();
 
-  const el = document.getElementById('skill-cutin');
-  el.classList.remove('hidden', 'enemy-cutin');
-  if (caster.side === 'enemy') el.classList.add('enemy-cutin');
-  document.getElementById('cutin-portrait').src = PORTRAITS[caster.id];
-  document.getElementById('cutin-caster').textContent = `${caster.name} 发动武将技`;
-  document.getElementById('cutin-skill').textContent = sk.name;
-  el.style.animation = 'none'; el.offsetHeight; el.style.animation = null;
-  clearTimeout(triggerSkill._t);
-  triggerSkill._t = setTimeout(() => el.classList.add('hidden'), 950);
+  showSkillCutin(caster.side, caster.id, caster.name, sk.name);
+  if (battle.isPvp && MP.isHost) {
+    MP.send({ type: 'pvp_cutin', side: caster.side, genId: caster.id, genName: caster.name, skillName: sk.name });
+  }
 
   const dir = caster.side === 'player' ? 1 : -1;
   const intBonus = (1 + (caster.int - 60) * 0.006) * (caster.atkMult || 1);
@@ -2599,14 +2832,42 @@ function damageGeneral(gen, amount) {
   setTimeout(() => imgEl.classList.remove('hit-flash'), 140);
 }
 
+function showSkillCutin(side, genId, genName, skillName) {
+  const el = document.getElementById('skill-cutin');
+  el.classList.remove('hidden', 'enemy-cutin');
+  const isOpp = (battle && battle.isPvp && !MP.isHost) ? (side === 'player') : (side === 'enemy');
+  if (isOpp) el.classList.add('enemy-cutin');
+  document.getElementById('cutin-portrait').src = PORTRAITS[genId];
+  document.getElementById('cutin-caster').textContent = `${genName} 发动武将技`;
+  document.getElementById('cutin-skill').textContent = skillName;
+  el.style.animation = 'none'; el.offsetHeight; el.style.animation = null;
+  clearTimeout(showSkillCutin._t);
+  showSkillCutin._t = setTimeout(() => el.classList.add('hidden'), 950);
+}
+
 function battleLoop(ts) {
   battleAnimId = requestAnimationFrame(battleLoop);
   const rawDt = Math.min(0.05, (ts - lastBattleTs) / 1000);
   lastBattleTs = ts;
   if (!battle) return;
   if (!battle.finished) {
-    if (battle.cutinTimer > 0) battle.cutinTimer = Math.max(0, battle.cutinTimer - rawDt);
-    else updateBattle(rawDt * battle.speed);
+    if (battle.isPvp && !MP.isHost) {
+      if (battle.cutinTimer > 0) battle.cutinTimer = Math.max(0, battle.cutinTimer - rawDt);
+      if (battle.shake > 0) battle.shake = Math.max(0, battle.shake - rawDt * 28);
+      battle.clouds.forEach(c => { c.x += rawDt * 8 * c.s; if (c.x > BW + 120) c.x = -120; });
+      updateBattleHud();
+      updateSkillButtons();
+    } else {
+      if (battle.cutinTimer > 0) battle.cutinTimer = Math.max(0, battle.cutinTimer - rawDt);
+      else updateBattle(rawDt * battle.speed);
+      if (battle.isPvp && MP.isHost) {
+        battle.pvpSyncAcc += rawDt;
+        if (battle.pvpSyncAcc >= 0.05) {
+          battle.pvpSyncAcc = 0;
+          mpBroadcastBattleState();
+        }
+      }
+    }
   }
   drawBattle(ts);
 }
@@ -2641,6 +2902,21 @@ function updateBattle(dt) {
     spawnFloat(pGen.x, pGen.y - 72, '📜 十面埋伏！奇兵 +8', '#ffe285');
     SFX.drum();
   }
+  if (battle.isPvp && battle.eTacticId === 'recover') {
+    battle.eRecoverTimer -= dt;
+    if (battle.eRecoverTimer <= 0) {
+      battle.eRecoverTimer = 5.0;
+      const h = Math.max(4, Math.round(eGen.maxHp * 0.04));
+      eGen.hp = Math.min(eGen.maxHp, eGen.hp + h);
+      spawnFloat(eGen.x, eGen.y - 62, `军师回春 +${h}`, '#6ef5a4');
+    }
+  }
+  if (battle.isPvp && battle.eTacticId === 'ambush' && !battle.eAmbushDone && battle.elapsed >= 10.0) {
+    battle.eAmbushDone = true;
+    battle.soldiers.push(...spawnSoldiers(eGen, 8, true));
+    spawnFloat(eGen.x, eGen.y - 72, '📜 十面埋伏！奇兵 +8', '#ffe285');
+    SFX.drum();
+  }
 
   // City Defense Arrow Tower Volley (守城箭楼齐射)
   if (battle.defSide && battle.cityDef >= 100) {
@@ -2662,15 +2938,17 @@ function updateBattle(dt) {
     }
   }
 
-  const eAlive = soldiers.filter(s => s.alive && s.side === 'enemy').length;
-  eGen.genCharge = eAlive < 14 || eGen.hp > pGen.hp * 1.15;
-  battle.aiSkillCd -= dt;
-  if (battle.aiSkillCd <= 0 && eGen.globalSkillCd <= 0) {
-    const readyIdx = eGen.skills.findIndex((s, i) => eGen.mp >= s.cost && (eGen.skillCds[i] || 0) <= 0);
-    if (readyIdx >= 0 && Math.random() < 0.65) {
-      triggerSkill(eGen, pGen, eGen.skills[readyIdx], readyIdx);
-      battle.aiSkillCd = 7.0 + Math.random() * 4.0;
-    } else { battle.aiSkillCd = 1.5; }
+  if (!battle.isPvp) {
+    const eAlive = soldiers.filter(s => s.alive && s.side === 'enemy').length;
+    eGen.genCharge = eAlive < 14 || eGen.hp > pGen.hp * 1.15;
+    battle.aiSkillCd -= dt;
+    if (battle.aiSkillCd <= 0 && eGen.globalSkillCd <= 0) {
+      const readyIdx = eGen.skills.findIndex((s, i) => eGen.mp >= s.cost && (eGen.skillCds[i] || 0) <= 0);
+      if (readyIdx >= 0 && Math.random() < 0.65) {
+        triggerSkill(eGen, pGen, eGen.skills[readyIdx], readyIdx);
+        battle.aiSkillCd = 7.0 + Math.random() * 4.0;
+      } else { battle.aiSkillCd = 1.5; }
+    }
   }
 
   [pGen, eGen].forEach(gen => {
@@ -2840,9 +3118,15 @@ function updateBattle(dt) {
   battle.clouds.forEach(c => { c.x += dt * 8 * c.s; if (c.x > BW + 120) c.x = -120; });
 
   updateBattleHud(); updateSkillButtons();
-  if (pGen.hp <= 0) endBattle('defeat');
-  else if (eGen.hp <= 0) endBattle('victory');
-  else if (battle.timer <= 0) endBattle(pGen.hp >= eGen.hp ? 'victory' : 'defeat');
+  if (battle.isPvp) {
+    if (pGen.hp <= 0) mpEndPvpRound('p2_win');
+    else if (eGen.hp <= 0) mpEndPvpRound('p1_win');
+    else if (battle.timer <= 0) mpEndPvpRound(pGen.hp >= eGen.hp ? 'p1_win' : 'p2_win');
+  } else {
+    if (pGen.hp <= 0) endBattle('defeat');
+    else if (eGen.hp <= 0) endBattle('victory');
+    else if (battle.timer <= 0) endBattle(pGen.hp >= eGen.hp ? 'victory' : 'defeat');
+  }
 }
 
 function updateBattleHud() {
@@ -3044,7 +3328,15 @@ function drawEffects(ctx, ts) {
   });
 }
 
-function retreatBattle() { if (battle && !battle.finished) endBattle('retreat'); }
+function retreatBattle() {
+  if (!battle || battle.finished) return;
+  if (battle.isPvp) {
+    if (!MP.isHost) { MP.send({ type: 'pvp_cmd', cmd: 'retreat' }); return; }
+    mpEndPvpRound('p1_retreat');
+    return;
+  }
+  endBattle('retreat');
+}
 
 function endBattle(result) {
   battle.finished = true;
@@ -3149,6 +3441,1419 @@ window.addEventListener('keydown', (e) => {
 });
 
 initTitle();
+
+
+// ==================== 2-PLAYER ONLINE 34-CITY CAMPAIGN (WEBRTC DUAL-MODE) ====================
+let pvpSiege = null;
+let mpResolvePaused = false;
+let mpArmiesSyncAcc = 0;
+
+function isOnlineCampaign() { return !!(campaign && campaign.mp && campaign.mp.enabled); }
+function myFaction() {
+  if (!campaign) return null;
+  return isOnlineCampaign() ? (MP.isHost ? campaign.mp.p1Faction : campaign.mp.p2Faction) : campaign.playerFaction;
+}
+function isMyTurn() {
+  if (!isOnlineCampaign()) return true;
+  return (MP.isHost && campaign.mp.phase === 'p1') || (!MP.isHost && campaign.mp.phase === 'p2');
+}
+
+// Tiny Pure-JS MQTT 3.1.1 over WebSocket client (zero CDN dependency!)
+class MiniMQTT {
+  constructor(url) {
+    this.url = url;
+    this.ws = null;
+    this.buf = new Uint8Array(0);
+    this.pid = 1;
+    this.pingTimer = null;
+    this.onMessage = null;
+    this.onClose = null;
+  }
+  static encStr(s) {
+    const b = new TextEncoder().encode(s);
+    const out = new Uint8Array(2 + b.length);
+    out[0] = (b.length >> 8) & 0xff; out[1] = b.length & 0xff;
+    out.set(b, 2);
+    return out;
+  }
+  static encRemLen(n) {
+    const out = [];
+    do { let d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 128; out.push(d); } while (n > 0);
+    return new Uint8Array(out);
+  }
+  static concat(arrs) {
+    const len = arrs.reduce((s, a) => s + a.length, 0);
+    const out = new Uint8Array(len);
+    let o = 0;
+    for (const a of arrs) { out.set(a, o); o += a.length; }
+    return out;
+  }
+  connect(timeoutMs = 4500) {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const done = (ok, err) => {
+        if (settled) return; settled = true;
+        clearTimeout(t);
+        ok ? resolve(this) : reject(err);
+      };
+      const t = setTimeout(() => { try { this.ws && this.ws.close(); } catch(_){} done(false, new Error('MQTT timeout')); }, timeoutMs);
+      try {
+        this.ws = new WebSocket(this.url, ['mqtt']);
+        this.ws.binaryType = 'arraybuffer';
+      } catch (e) { return done(false, e); }
+      this.ws.onopen = () => {
+        const cid = 'sg2_' + Math.random().toString(36).slice(2, 10);
+        const vh = MiniMQTT.concat([MiniMQTT.encStr('MQTT'), new Uint8Array([4, 2, 0, 30])]);
+        const pl = MiniMQTT.encStr(cid);
+        const rem = MiniMQTT.encRemLen(vh.length + pl.length);
+        this.ws.send(MiniMQTT.concat([new Uint8Array([0x10]), rem, vh, pl]));
+      };
+      this.ws.onmessage = (ev) => {
+        const chunk = new Uint8Array(ev.data);
+        this.buf = MiniMQTT.concat([this.buf, chunk]);
+        this._parse(done);
+      };
+      this.ws.onerror = () => done(false, new Error('MQTT socket error'));
+      this.ws.onclose = () => {
+        clearInterval(this.pingTimer);
+        if (!settled) done(false, new Error('MQTT closed'));
+        else if (this.onClose) this.onClose();
+      };
+    });
+  }
+  _parse(onConnAck) {
+    while (this.buf.length >= 2) {
+      const header = this.buf[0];
+      const type = header >> 4;
+      let mult = 1, rem = 0, idx = 1, b = 0;
+      let complete = false;
+      while (idx < this.buf.length) {
+        b = this.buf[idx++];
+        rem += (b & 127) * mult;
+        mult *= 128;
+        if ((b & 128) === 0) { complete = true; break; }
+      }
+      if (!complete || this.buf.length < idx + rem) break;
+      const body = this.buf.slice(idx, idx + rem);
+      this.buf = this.buf.slice(idx + rem);
+      if (type === 2 && body.length >= 2 && body[1] === 0) {
+        this.pingTimer = setInterval(() => {
+          if (this.ws && this.ws.readyState === 1) this.ws.send(new Uint8Array([0xc0, 0x00]));
+        }, 20000);
+        onConnAck(true);
+      } else if (type === 3 && body.length >= 2) {
+        const tlen = (body[0] << 8) | body[1];
+        const topic = new TextDecoder().decode(body.slice(2, 2 + tlen));
+        const qos = (header >> 1) & 3;
+        const pStart = 2 + tlen + (qos > 0 ? 2 : 0);
+        const payload = new TextDecoder().decode(body.slice(pStart));
+        if (this.onMessage) this.onMessage(topic, payload);
+      }
+    }
+  }
+  subscribe(topic) {
+    if (!this.ws || this.ws.readyState !== 1) return;
+    const pid = this.pid++;
+    const body = MiniMQTT.concat([new Uint8Array([(pid >> 8) & 0xff, pid & 0xff]), MiniMQTT.encStr(topic), new Uint8Array([0])]);
+    this.ws.send(MiniMQTT.concat([new Uint8Array([0x82]), MiniMQTT.encRemLen(body.length), body]));
+  }
+  publish(topic, text) {
+    if (!this.ws || this.ws.readyState !== 1) return;
+    const tb = MiniMQTT.encStr(topic);
+    const pb = new TextEncoder().encode(text);
+    const body = MiniMQTT.concat([tb, pb]);
+    this.ws.send(MiniMQTT.concat([new Uint8Array([0x30]), MiniMQTT.encRemLen(body.length), body]));
+  }
+  close() {
+    clearInterval(this.pingTimer);
+    try { if (this.ws) this.ws.close(); } catch (_) {}
+    this.ws = null;
+  }
+}
+
+const MP = {
+  ICE_SERVERS: [
+    { urls: 'stun:stun.qq.com:3478' },
+    { urls: 'stun:stun.miwifi.com:3478' },
+    { urls: 'stun:stun.cloudflare.com:3478' },
+    { urls: 'stun:stun.l.google.com:19302' }
+  ],
+  BROKERS: [
+    'wss://broker.emqx.io:8084/mqtt',
+    'wss://broker.hivemq.com:8884/mqtt'
+  ],
+  active: false,
+  isHost: false,
+  connected: false,
+  modeTab: 'room', // 'room' | 'manual'
+  roomCode: '',
+  statusText: '请选择「创建房间」或输入好友的 4 位房间号加入。',
+  statusKind: 'idle', // idle | wait | ok | err
+  pc: null,
+  dc: null,
+  mqtt: null,
+  bc: null,
+  pingTimer: null,
+  rttMs: 0,
+  chunkBuf: {},
+  chunkSeq: 1,
+  manualOffer: '',
+  manualAnswer: '',
+  lobbyP1: 'shu',
+  lobbyP2: 'wei',
+
+  resetSignal() {
+    if (this.mqtt) { this.mqtt.close(); this.mqtt = null; }
+    if (this.bc) { try { this.bc.close(); } catch(_){} this.bc = null; }
+  },
+  disconnect(notifyUser = true) {
+    this.resetSignal();
+    clearInterval(this.pingTimer); this.pingTimer = null;
+    if (this.dc) { try { this.dc.close(); } catch(_){} this.dc = null; }
+    if (this.pc) { try { this.pc.close(); } catch(_){} this.pc = null; }
+    const wasConn = this.connected;
+    this.active = false; this.connected = false; this.isHost = false;
+    this.chunkBuf = {};
+    this.manualOffer = ''; this.manualAnswer = '';
+    this.updatePill();
+    if (notifyUser && wasConn) {
+      showToast('⚠️ 联机已断开');
+    }
+  },
+  setStatus(text, kind = 'idle') {
+    this.statusText = text;
+    this.statusKind = kind;
+    const box = document.getElementById('mp-lobby-status');
+    if (box) box.innerHTML = text;
+  },
+  updatePill() {
+    const pill = document.getElementById('mp-status-pill');
+    if (!pill) return;
+    pill.classList.remove('warn', 'err');
+    if (!this.connected) {
+      pill.textContent = '🔴 联机断开';
+      pill.classList.add('err');
+    } else if (this.rttMs > 220) {
+      pill.textContent = `🟡 联机中 ${this.rttMs}ms`;
+      pill.classList.add('warn');
+    } else {
+      pill.textContent = this.rttMs ? `🟢 已联机 · ${this.rttMs}ms` : '🟢 已联机';
+    }
+  },
+  async connectBroker() {
+    for (const url of this.BROKERS) {
+      try {
+        const client = new MiniMQTT(url);
+        await client.connect(4500);
+        return client;
+      } catch (_) {}
+    }
+    return null;
+  },
+  setupPeer(isHost) {
+    if (this.pc) { try { this.pc.close(); } catch(_){} }
+    this.isHost = isHost;
+    this.active = true;
+    this.connected = false;
+    this.pc = new RTCPeerConnection({ iceServers: this.ICE_SERVERS });
+    this.pc.onconnectionstatechange = () => {
+      if (!this.pc) return;
+      const st = this.pc.connectionState;
+      if (st === 'disconnected' || st === 'failed' || st === 'closed') {
+        if (this.connected) this.onPeerDropped();
+      }
+    };
+    if (isHost) {
+      const dc = this.pc.createDataChannel('sg2', { ordered: true });
+      this.bindChannel(dc);
+    } else {
+      this.pc.ondatachannel = (ev) => this.bindChannel(ev.channel);
+    }
+  },
+  bindChannel(dc) {
+    this.dc = dc;
+    dc.onopen = () => {
+      this.connected = true;
+      this.resetSignal();
+      this.setStatus('🟢 WebRTC 点对点直连成功！请双方选择势力准备开战。', 'ok');
+      this.updatePill();
+      clearInterval(this.pingTimer);
+      this.pingTimer = setInterval(() => {
+        if (this.connected) this.send({ type: 'ping', t: Date.now() });
+      }, 3000);
+      if (this.isHost) this.send({ type: 'lobby_sync', p1: this.lobbyP1, p2: this.lobbyP2 });
+      renderOnlineLobby();
+    };
+    dc.onclose = () => { if (this.connected) this.onPeerDropped(); };
+    dc.onmessage = (ev) => this._onRawData(ev.data);
+  },
+  onPeerDropped() {
+    this.connected = false;
+    clearInterval(this.pingTimer);
+    this.updatePill();
+    openModal(`
+      <div class="modal-title"><span>⚠️ 联机连接已断开</span></div>
+      <p style="font-size:14px;line-height:1.8;">对手已离开房间或网络波动导致 P2P 连接中断。</p>
+      <div style="text-align:center;margin-top:14px;">
+        <button class="primary" onclick="closeModal();backToTitle()">返回主菜单</button>
+      </div>
+    `);
+  },
+  gatherIce(pc, timeoutMs = 2800) {
+    return new Promise((resolve) => {
+      if (pc.iceGatheringState === 'complete') return resolve();
+      let done = false;
+      const finish = () => { if (!done) { done = true; clearTimeout(t); resolve(); } };
+      const t = setTimeout(finish, timeoutMs);
+      pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') finish(); };
+      pc.onicecandidate = (e) => { if (!e.candidate) finish(); };
+    });
+  },
+  send(obj) {
+    if (!this.dc || this.dc.readyState !== 'open') return false;
+    const raw = JSON.stringify(obj);
+    const CHUNK = 12000;
+    if (raw.length <= CHUNK) {
+      this.dc.send(raw);
+    } else {
+      const id = this.chunkSeq++;
+      const total = Math.ceil(raw.length / CHUNK);
+      for (let i = 0; i < total; i++) {
+        this.dc.send(JSON.stringify({ __ch: id, i, n: total, d: raw.slice(i * CHUNK, (i + 1) * CHUNK) }));
+      }
+    }
+    return true;
+  },
+  _onRawData(raw) {
+    let msg;
+    try { msg = JSON.parse(raw); } catch (_) { return; }
+    if (msg && msg.__ch) {
+      let b = this.chunkBuf[msg.__ch];
+      if (!b) b = this.chunkBuf[msg.__ch] = new Array(msg.n);
+      b[msg.i] = msg.d;
+      if (b.filter(x => x !== undefined).length === msg.n) {
+        delete this.chunkBuf[msg.__ch];
+        try { msg = JSON.parse(b.join('')); } catch (_) { return; }
+      } else {
+        return;
+      }
+    }
+    mpHandleMessage(msg);
+  },
+
+  // --- Mode A: 4-Digit Room Code via Public WSS MQTT + BroadcastChannel ---
+  async hostRoom() {
+    this.disconnect(false);
+    this.roomCode = String(1000 + Math.floor(Math.random() * 9000));
+    this.isHost = true;
+    this.active = true;
+    this.setStatus('⏳ 正在连接公共信令节点并开设房间...', 'wait');
+    renderOnlineLobby();
+
+    const topicHost = `sanguo2_pvp_v1/${this.roomCode}/host`;
+    const topicGuest = `sanguo2_pvp_v1/${this.roomCode}/guest`;
+    const onSig = async (payload) => {
+      let m; try { m = JSON.parse(payload); } catch(_) { return; }
+      if (m.type === 'join' && !this.connected) {
+        this.setStatus('🔗 检测到好友加入，正在建立 P2P 直连...', 'wait');
+        this.setupPeer(true);
+        const offer = await this.pc.createOffer();
+        await this.pc.setLocalDescription(offer);
+        await this.gatherIce(this.pc, 2500);
+        const out = JSON.stringify({ type: 'offer', sdp: this.pc.localDescription });
+        if (this.mqtt) this.mqtt.publish(topicHost, out);
+        if (this.bc) this.bc.postMessage({ topic: topicHost, payload: out });
+      } else if (m.type === 'answer' && this.pc && !this.connected) {
+        try { await this.pc.setRemoteDescription(new RTCSessionDescription(m.sdp)); } catch (_) {}
+      }
+    };
+
+    if (typeof BroadcastChannel !== 'undefined') {
+      this.bc = new BroadcastChannel('sg2_mp_signal');
+      this.bc.onmessage = (e) => { if (e.data && e.data.topic === topicGuest) onSig(e.data.payload); };
+    }
+    const client = await this.connectBroker();
+    if (client) {
+      this.mqtt = client;
+      client.onMessage = (t, p) => { if (t === topicGuest) onSig(p); };
+      client.subscribe(topicGuest);
+      this.setStatus(`🟢 房间 <b>${this.roomCode}</b> 已就绪！请把这 4 位房号发给好友加入。`, 'ok');
+    } else {
+      this.setStatus(`⚠️ 公共信令节点暂不可达（同机双标签页仍可用房号 <b>${this.roomCode}</b>），跨设备请点击上方 <b>「📋 手动复制邀请码（兜底）」</b>！`, 'err');
+    }
+    renderOnlineLobby();
+  },
+
+  async joinRoom(code) {
+    code = String(code || '').trim();
+    if (!/^\d{4}$/.test(code)) return showToast('请输入 4 位数字房间号！');
+    this.disconnect(false);
+    this.roomCode = code;
+    this.isHost = false;
+    this.active = true;
+    this.setStatus(`⏳ 正在寻找房间 ${code} 并握手...`, 'wait');
+    renderOnlineLobby();
+
+    const topicHost = `sanguo2_pvp_v1/${code}/host`;
+    const topicGuest = `sanguo2_pvp_v1/${code}/guest`;
+    let answered = false;
+    const onSig = async (payload) => {
+      let m; try { m = JSON.parse(payload); } catch(_) { return; }
+      if (m.type === 'offer' && !answered && !this.connected) {
+        answered = true;
+        this.setStatus('🔗 已找到房主，正在交换 P2P 连接信息...', 'wait');
+        this.setupPeer(false);
+        await this.pc.setRemoteDescription(new RTCSessionDescription(m.sdp));
+        const ans = await this.pc.createAnswer();
+        await this.pc.setLocalDescription(ans);
+        await this.gatherIce(this.pc, 2500);
+        const out = JSON.stringify({ type: 'answer', sdp: this.pc.localDescription });
+        if (this.mqtt) this.mqtt.publish(topicGuest, out);
+        if (this.bc) this.bc.postMessage({ topic: topicGuest, payload: out });
+      }
+    };
+
+    if (typeof BroadcastChannel !== 'undefined') {
+      this.bc = new BroadcastChannel('sg2_mp_signal');
+      this.bc.onmessage = (e) => { if (e.data && e.data.topic === topicHost) onSig(e.data.payload); };
+    }
+    const client = await this.connectBroker();
+    if (client) {
+      this.mqtt = client;
+      client.onMessage = (t, p) => { if (t === topicHost) onSig(p); };
+      client.subscribe(topicHost);
+      const joinMsg = JSON.stringify({ type: 'join', t: Date.now() });
+      client.publish(topicGuest, joinMsg);
+      if (this.bc) this.bc.postMessage({ topic: topicGuest, payload: joinMsg });
+      setTimeout(() => {
+        if (!this.connected && this.mqtt) {
+          this.mqtt.publish(topicGuest, joinMsg);
+          this.setStatus(`⏳ 仍在等待房间 <b>${code}</b> 房主响应… 若房主未开房或网络受限，可切「📋 手动复制邀请码（兜底）」。`, 'wait');
+        }
+      }, 4000);
+    } else {
+      if (this.bc) this.bc.postMessage({ topic: topicGuest, payload: JSON.stringify({ type: 'join' }) });
+      this.setStatus('⚠️ 公共信令节点暂不可达，跨设备联机请切至上方 <b>「📋 手动复制邀请码（兜底）」</b>！', 'err');
+    }
+    renderOnlineLobby();
+  },
+
+  // --- Mode B: Manual Copy-Paste Invite/Answer SDP Code Fallback ---
+  async manualCreateOffer() {
+    this.disconnect(false);
+    this.setStatus('⏳ 正在收集本地网络地址，生成邀请码...', 'wait');
+    this.setupPeer(true);
+    const offer = await this.pc.createOffer();
+    await this.pc.setLocalDescription(offer);
+    await this.gatherIce(this.pc, 2800);
+    this.manualOffer = 'SG2O:' + btoa(unescape(encodeURIComponent(JSON.stringify(this.pc.localDescription))));
+    this.setStatus('✅ 邀请码已生成！请复制发给好友（微信/QQ），然后粘贴好友发回的应答码。', 'ok');
+    renderOnlineLobby();
+  },
+  async manualAcceptOffer(codeStr) {
+    const raw = (codeStr || '').trim();
+    if (!raw.startsWith('SG2O:')) return showToast('无效的邀请码（应以 SG2O: 开头）');
+    try {
+      const sdp = JSON.parse(decodeURIComponent(escape(atob(raw.slice(5)))));
+      this.disconnect(false);
+      this.setStatus('⏳ 正在解析邀请码并生成应答码...', 'wait');
+      this.setupPeer(false);
+      await this.pc.setRemoteDescription(new RTCSessionDescription(sdp));
+      const ans = await this.pc.createAnswer();
+      await this.pc.setLocalDescription(ans);
+      await this.gatherIce(this.pc, 2800);
+      this.manualAnswer = 'SG2A:' + btoa(unescape(encodeURIComponent(JSON.stringify(this.pc.localDescription))));
+      this.setStatus('✅ 应答码已生成！请复制发回给房主，房主粘贴后即刻连通。', 'ok');
+      renderOnlineLobby();
+    } catch (e) {
+      showToast('邀请码解析失败，请检查是否完整复制');
+    }
+  },
+  async manualAcceptAnswer(codeStr) {
+    const raw = (codeStr || '').trim();
+    if (!raw.startsWith('SG2A:')) return showToast('无效的应答码（应以 SG2A: 开头）');
+    if (!this.pc) return showToast('请先点击「1. 生成邀请码」');
+    try {
+      const sdp = JSON.parse(decodeURIComponent(escape(atob(raw.slice(5)))));
+      await this.pc.setRemoteDescription(new RTCSessionDescription(sdp));
+      this.setStatus('🔗 正在建立直连通道...', 'wait');
+    } catch (e) {
+      showToast('应答码解析失败，请检查是否完整复制');
+    }
+  }
+};
+
+function copyText(txt, label = '内容') {
+  if (!txt) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => showToast(`已复制${label}！`)).catch(() => showToast('请手动全选复制'));
+  } else {
+    showToast('请手动全选复制');
+  }
+}
+
+// ==================== ONLINE LOBBY UI ====================
+function openOnlineLobby() {
+  if (!MP.connected) {
+    MP.lobbyP1 = 'shu';
+    MP.lobbyP2 = 'wei';
+  }
+  renderOnlineLobby();
+}
+
+function renderOnlineLobby() {
+  if (MP.connected) {
+    const cards = Object.values(FACTIONS).map(f => {
+      const cCnt = CITY_TEMPLATES.filter(c => c.owner === f.id).length;
+      const gCnt = GENERAL_TEMPLATES.filter(g => g.faction === f.id).length;
+      const leaderName = GENERAL_TEMPLATES.find(g => g.id === f.leader).name;
+      const isP1 = MP.lobbyP1 === f.id;
+      const isP2 = MP.lobbyP2 === f.id;
+      const isMine = MP.isHost ? isP1 : isP2;
+      const isOpp = MP.isHost ? isP2 : isP1;
+      const tag = isP1 ? `<span class="my-tag" style="background:#1e6f5c;">P1房主</span>` : (isP2 ? `<span class="opp-tag" style="background:#8e44ad;">P2客机</span>` : '');
+      return `
+        <div class="faction-card ${isMine ? 'selected' : ''} ${isOpp ? 'taken' : ''}"
+             onclick="${isOpp ? '' : `mpPickLobbyFaction('${f.id}')`}">
+          <img src="${PORTRAITS[f.leader]}" alt="${f.name}" />
+          <div class="faction-info">
+            <h4><span class="faction-badge" style="background:${f.color};margin-right:6px;">${f.name}</span>${leaderName} · ${cCnt}城 ${gCnt}将 ${tag}</h4>
+            <p>${f.desc}</p>
+          </div>
+        </div>
+      `;
+    }).join('');
+    openModal(`
+      <div class="modal-title">
+        <span>🌐 双人联机34城争霸 · 选择势力（${MP.isHost ? '你是 P1 房主' : '你是 P2 客机'}）</span>
+        <button onclick="MP.disconnect(false);closeModal()">断开退出</button>
+      </div>
+      <div style="font-size:13px;color:#9effcc;margin-bottom:10px;">
+        🟢 联机成功！双方各选 1 个割据势力（其余 6 势力由 AI 操控），每月按 <b>P1回合 → P2回合 → 行军与战事结算</b> 推进；双方部队相遇即触发<b>实时双人百人战场对决</b>！
+      </div>
+      <div class="faction-grid">${cards}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;">
+        <span style="font-size:13px;color:var(--text-muted);">
+          P1房主：<b style="color:var(--gold)">${FACTIONS[MP.lobbyP1].name}</b> &nbsp;VS&nbsp; P2客机：<b style="color:#d29eff">${FACTIONS[MP.lobbyP2].name}</b>
+        </span>
+        ${MP.isHost
+          ? `<button class="primary" style="padding:10px 26px;font-size:15px;" onclick="mpStartOnlineCampaign()">🚩 开启双人逐鹿中原！</button>`
+          : `<span style="color:var(--gold);font-family:var(--font-serif);font-size:15px;">⏳ 等待房主点击开启战役...</span>`}
+      </div>
+    `);
+    return;
+  }
+
+  const roomTabBody = `
+    <div class="mp-panel-grid">
+      <div class="mp-card">
+        <h4>🏠 我是房主（P1）</h4>
+        <p style="font-size:12px;color:var(--text-muted);margin:0 0 8px;">生成 4 位房间号，把房号发给好友即可一键直连。</p>
+        ${MP.roomCode && MP.isHost ? `
+          <div class="mp-room-code">${MP.roomCode}</div>
+          <div style="display:flex;gap:8px;justify-content:center;">
+            <button onclick="copyText('${MP.roomCode}','房间号')">📋 复制房号</button>
+            <button onclick="MP.hostRoom()">🔄 重新建房</button>
+          </div>
+        ` : `
+          <button class="primary" style="width:100%;padding:10px;" onclick="MP.hostRoom()">🚩 创建 4 位房间号</button>
+        `}
+      </div>
+      <div class="mp-card">
+        <h4>🔗 加入好友房间（P2）</h4>
+        <p style="font-size:12px;color:var(--text-muted);margin:0 0 8px;">输入房主的 4 位数字房间号，点击即可建立 P2P 直连。</p>
+        <div style="display:flex;gap:8px;margin-top:12px;">
+          <input id="mp-join-input" type="text" maxlength="4" placeholder="输入4位房号" style="flex:1;font-size:18px;letter-spacing:4px;text-align:center;" value="${!MP.isHost ? MP.roomCode : ''}" />
+          <button class="primary" onclick="MP.joinRoom(document.getElementById('mp-join-input').value)">加入房间</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const manualTabBody = `
+    <div class="mp-panel-grid">
+      <div class="mp-card">
+        <h4>🏠 房主步骤（P1）</h4>
+        <button class="primary" style="width:100%;margin-bottom:6px;" onclick="MP.manualCreateOffer()">1. 生成邀请码</button>
+        <textarea class="mp-textarea" readonly placeholder="点击上方按钮生成邀请码后，复制发给好友...">${MP.manualOffer}</textarea>
+        ${MP.manualOffer ? `<button style="margin:4px 0 8px;" onclick="copyText(MP.manualOffer,'邀请码')">📋 复制邀请码</button>` : ''}
+        <div style="font-size:11.5px;color:var(--text-muted);margin:4px 0;">粘贴好友发回的应答码（SG2A:...）：</div>
+        <textarea id="mp-ans-in" class="mp-textarea" placeholder="在此粘贴好友发回的 SG2A:... 应答码"></textarea>
+        <button class="primary" style="width:100%;margin-top:6px;" onclick="MP.manualAcceptAnswer(document.getElementById('mp-ans-in').value)">3. 完成直连</button>
+      </div>
+      <div class="mp-card">
+        <h4>🔗 客机步骤（P2）</h4>
+        <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:4px;">粘贴房主发来的邀请码（SG2O:...）：</div>
+        <textarea id="mp-off-in" class="mp-textarea" placeholder="在此粘贴房主发来的 SG2O:... 邀请码"></textarea>
+        <button class="primary" style="width:100%;margin:6px 0;" onclick="MP.manualAcceptOffer(document.getElementById('mp-off-in').value)">2. 生成应答码</button>
+        <textarea class="mp-textarea" readonly placeholder="生成的应答码将显示在这里，复制发回给房主...">${MP.manualAnswer}</textarea>
+        ${MP.manualAnswer ? `<button style="margin-top:4px;" onclick="copyText(MP.manualAnswer,'应答码')">📋 复制应答码</button>` : ''}
+      </div>
+    </div>
+  `;
+
+  openModal(`
+    <div class="modal-title">
+      <span>🌐 双人联机34城争霸 · 零服务器 P2P 房间</span>
+      <button onclick="MP.disconnect(false);closeModal()">取消</button>
+    </div>
+    <div class="mp-tabs">
+      <button class="mp-tab ${MP.modeTab==='room'?'active':''}" onclick="MP.modeTab='room';renderOnlineLobby()">🔢 4位房间号一键加入（默认）</button>
+      <button class="mp-tab ${MP.modeTab==='manual'?'active':''}" onclick="MP.modeTab='manual';renderOnlineLobby()">📋 手动复制邀请码（零依赖兜底）</button>
+    </div>
+    ${MP.modeTab === 'room' ? roomTabBody : manualTabBody}
+    <div id="mp-lobby-status" class="mp-status-box">${MP.statusText}</div>
+  `);
+}
+
+function mpPickLobbyFaction(fid) {
+  if (MP.isHost) {
+    if (fid === MP.lobbyP2) return;
+    MP.lobbyP1 = fid;
+    MP.send({ type: 'lobby_sync', p1: MP.lobbyP1, p2: MP.lobbyP2 });
+  } else {
+    if (fid === MP.lobbyP1) return;
+    MP.lobbyP2 = fid;
+    MP.send({ type: 'lobby_pick', faction: fid });
+  }
+  renderOnlineLobby();
+}
+
+// ==================== ONLINE 34-CITY CAMPAIGN LIFECYCLE ====================
+function mpStartOnlineCampaign() {
+  if (!MP.isHost || !MP.connected) return;
+  closeModal();
+  const p1 = MP.lobbyP1, p2 = MP.lobbyP2;
+  const cities = {};
+  CITY_TEMPLATES.forEach(c => {
+    const caps = getCityCaps(c);
+    cities[c.id] = {
+      ...c,
+      gold: Math.min(caps.maxGold, Math.round(c.gold * 0.55)),
+      pop: Math.min(caps.maxPop, Math.round(c.pop * 0.45)),
+      commerce: Math.round(c.gold / 10),
+      maxGold: caps.maxGold, maxPop: caps.maxPop, maxDef: caps.maxDef,
+      devMonth: -1, recMonth: -1,
+      links: [...c.links], prisoners: []
+    };
+  });
+  const generals = {};
+  GENERAL_TEMPLATES.forEach(g => {
+    const rank = getGeneralRank(3);
+    generals[g.id] = {
+      ...g, origFaction: g.faction,
+      affinity: g.affinity ?? computeDefaultAffinity(g),
+      loyalty: g.baseLoyalty ?? computeDefaultLoyalty(g),
+      lastPersuadeYm: -1,
+      level: 3, exp: 0,
+      hp: g.maxHp, mp: g.maxMp,
+      soldiers: 30, maxSoldiers: rank.maxSoldiers,
+      formation: 'square', status: 'city'
+    };
+  });
+  campaign = {
+    playerFaction: p1,
+    year: 200, month: 1, day: 1, dayAcc: 0,
+    cities, generals, armies: [],
+    mp: { enabled: true, p1Faction: p1, p2Faction: p2, phase: 'p1', turn: 1 },
+    logs: [`【双人争霸】建安五年正月，P1 ${FACTIONS[p1].name} 与 P2 ${FACTIONS[p2].name} 同时起兵逐鹿三十四城！`]
+  };
+  mpResolvePaused = false;
+  pvpSiege = null; siege = null;
+  const firstCity = Object.values(cities).find(c => c.owner === p1);
+  selectedCityId = firstCity ? firstCity.id : 'xinye';
+  selectedGeneralId = null; selectedGeneralIds = []; marchMode = false;
+  MP.send({ type: 'camp_init', campaign });
+  enterMapScreen();
+  resetMapView();
+  MP.updatePill();
+  SFX.drum();
+  showToast(`🚩 第 1 回合：轮到 P1（${FACTIONS[p1].name}）行动！`);
+}
+
+function mpSyncCampaign() {
+  if (!isOnlineCampaign() || !MP.isHost || !MP.connected) return;
+  MP.send({ type: 'camp_sync', campaign });
+}
+
+function mpEndMyTurn() {
+  if (!isOnlineCampaign() || !isMyTurn()) return;
+  marchMode = false;
+  if (MP.isHost) {
+    campaign.mp.phase = 'p2';
+    addMapLog(`【回合交接】P1 ${FACTIONS[campaign.mp.p1Faction].name} 结束本月部署，轮到 P2 ${FACTIONS[campaign.mp.p2Faction].name}。`);
+    mpSyncCampaign();
+    updateMapTopBar();
+    renderCitySidebar();
+    showToast(`已结束回合，等待 P2（${FACTIONS[campaign.mp.p2Faction].name}）操作...`);
+  } else {
+    MP.send({ type: 'end_turn' });
+    showToast('已提交本回合，进入月度行军与战事结算...');
+  }
+}
+
+function mpBeginResolvePhase() {
+  if (!MP.isHost || !isOnlineCampaign()) return;
+  campaign.mp.phase = 'resolve';
+  mpResolvePaused = false;
+  aiStrategicTick();
+  addMapLog(`【月度结算】公元${campaign.year}年${campaign.month}月，天下大军齐发！共 ${campaign.armies.length} 路兵马出动。`);
+  mpSyncCampaign();
+  updateMapTopBar();
+  renderCitySidebar();
+}
+
+function mpUpdateResolveSim(dt) {
+  if (!campaign.armies.length) {
+    mpFinishMonthSettlement();
+    return;
+  }
+  let arrived = null;
+  for (let i = campaign.armies.length - 1; i >= 0; i--) {
+    const a = campaign.armies[i];
+    a.progress += dt * 0.36;
+    if (a.progress >= 1) {
+      arrived = campaign.armies.splice(i, 1)[0];
+      break;
+    }
+  }
+  mpArmiesSyncAcc += dt;
+  if (mpArmiesSyncAcc >= 0.065 || arrived) {
+    mpArmiesSyncAcc = 0;
+    MP.send({ type: 'armies_tick', armies: campaign.armies });
+  }
+  if (arrived) {
+    mpHandleArmyArrival(arrived);
+  }
+}
+
+function mpHandleArmyArrival(army) {
+  const atkIds = army.generalIds && army.generalIds.length ? army.generalIds : [army.generalId];
+  const dest = campaign.cities[army.toCity];
+
+  // Friendly transfer
+  if (dest.owner === army.faction) {
+    atkIds.forEach(gid => { const g = campaign.generals[gid]; g.status = 'city'; g.city = dest.id; });
+    addMapLog(`【调防】${campaign.generals[atkIds[0]].name}等${atkIds.length}将顺利抵达${dest.name}。`);
+    mpSyncCampaign(); renderCitySidebar();
+    return;
+  }
+
+  // Empty city capture
+  const defenders = getCityGarrison(dest.id);
+  if (!defenders.length) {
+    dest.owner = army.faction;
+    atkIds.forEach(gid => { const g = campaign.generals[gid]; g.status = 'city'; g.city = dest.id; });
+    addMapLog(`【占领】${FACTIONS[army.faction].name}${campaign.generals[atkIds[0]].name}等${atkIds.length}将兵不血刃攻占空城 ${dest.name}！`);
+    mpSyncCampaign(); updateMapTopBar(); renderCitySidebar();
+    mpCheckOnlineVictory();
+    return;
+  }
+
+  const defIds = defenders.sort((a, b) => b.str - a.str).map(g => g.id);
+  const p1F = campaign.mp.p1Faction;
+  const p2F = campaign.mp.p2Faction;
+  const p1In = (army.faction === p1F) || (dest.owner === p1F);
+  const p2In = (army.faction === p2F) || (dest.owner === p2F);
+
+  if (p1In && p2In) {
+    // REAL-TIME PVP SIEGE!!
+    mpResolvePaused = true;
+    const p1IsAttacker = (army.faction === p1F);
+    pvpSiege = {
+      cityId: dest.id,
+      fromCityId: army.fromCity,
+      p1IsAttacker,
+      p1Faction: p1F,
+      p2Faction: p2F,
+      p1Roster: p1IsAttacker ? [...atkIds] : [...defIds],
+      p2Roster: p1IsAttacker ? [...defIds] : [...atkIds],
+      p1Defeated: [],
+      p2Defeated: [],
+      round: 1,
+      p1Pick: null,
+      p2Pick: null
+    };
+    mpSyncCampaign();
+    MP.send({ type: 'pvp_siege_open', pvpSiege });
+    openPvpSiegeModal();
+  } else if (p1In) {
+    // Host (P1) vs AI
+    mpResolvePaused = true;
+    const pIsAtk = (army.faction === p1F);
+    siege = {
+      cityId: dest.id, fromCityId: army.fromCity, playerIsAttacker: pIsAtk,
+      enemyFaction: pIsAtk ? dest.owner : army.faction,
+      playerRoster: pIsAtk ? [...atkIds] : [...defIds],
+      enemyRoster:  pIsAtk ? [...defIds] : [...atkIds],
+      playerDefeated: [], enemyDefeated: [],
+      selectedPlayerGenId: (pIsAtk ? atkIds[0] : defIds[0]),
+      round: 1
+    };
+    mpSyncCampaign();
+    MP.send({ type: 'peer_wait_ai', msg: `⚔️ P1房主（${FACTIONS[p1F].name}）正在与 AI 势力激战【${dest.name}】，请稍候...` });
+    openSiegeSelectionModal();
+  } else if (p2In) {
+    // Guest (P2) vs AI
+    mpResolvePaused = true;
+    mpSyncCampaign();
+    MP.send({ type: 'p2_ai_siege', army, defIds });
+    openModal(`
+      <div class="modal-title"><span>⚔️ 战事进行中</span></div>
+      <p style="font-size:14.5px;line-height:1.8;text-align:center;">
+        P2客机（<b style="color:var(--gold)">${FACTIONS[p2F].name}</b>）正在与 AI 势力激战【<b>${dest.name}</b>】，请稍候对手完成本场战役...
+      </p>
+    `);
+  } else {
+    // AI vs AI auto-resolve
+    handleArmyArrival(army);
+    mpSyncCampaign();
+  }
+}
+
+function autoResolveAiSiege() {
+  if (!siege) return;
+  const city = campaign.cities[siege.cityId];
+  const pPow = siege.playerRoster.reduce((s, id) => s + campaign.generals[id].str + campaign.generals[id].soldiers * 1.3, 0) + (siege.playerIsAttacker ? 0 : city.def * 0.3) + Math.random() * 35;
+  const ePow = siege.enemyRoster.reduce((s, id) => s + campaign.generals[id].str + campaign.generals[id].soldiers * 1.3, 0) + (siege.playerIsAttacker ? city.def * 0.3 : 0) + Math.random() * 35;
+  const won = pPow >= ePow;
+  [...siege.playerRoster, ...siege.enemyRoster].forEach(id => {
+    const g = campaign.generals[id];
+    g.soldiers = Math.max(6, Math.floor(g.soldiers * (won === siege.playerRoster.includes(id) ? 0.75 : 0.5)));
+    g.hp = Math.max(20, Math.floor(g.hp * 0.72));
+  });
+  closeModal();
+  finishSiege(won, false);
+}
+
+function mpOnAiSiegeFinished() {
+  closeModal();
+  enterMapScreen();
+  if (MP.isHost) {
+    mpResolvePaused = false;
+    mpSyncCampaign();
+    MP.send({ type: 'peer_wait_done' });
+    mpCheckOnlineVictory();
+  } else {
+    // Guest sends updated campaign slice back to Host
+    MP.send({ type: 'p2_ai_siege_done', cities: campaign.cities, generals: campaign.generals, logs: campaign.logs });
+  }
+}
+
+function mpFinishMonthSettlement() {
+  if (!MP.isHost || !isOnlineCampaign()) return;
+  campaign.day = 1;
+  campaign.month++;
+  if (campaign.month > 12) { campaign.month = 1; campaign.year++; }
+
+  Object.values(campaign.cities).forEach(c => {
+    const flow = getCityMonthlyFlow(c);
+    c.gold = Math.max(0, Math.min(c.maxGold, c.gold + flow.net));
+    if (c.gold >= 20) {
+      const popGain = c.maxPop >= 200 ? 7 : 5;
+      c.pop = Math.min(c.maxPop, c.pop + popGain);
+    }
+    c.prisoners.forEach(pid => {
+      const pg = campaign.generals[pid];
+      if (!pg) return;
+      const alive = Object.values(campaign.cities).some(x => x.owner === (pg.origFaction || pg.faction));
+      pg.loyalty = Math.max(10, pg.loyalty - (alive ? 3 : 7));
+    });
+  });
+  Object.values(campaign.generals).forEach(g => {
+    if (g.status === 'city') {
+      g.hp = Math.min(g.maxHp, g.hp + 10);
+      g.mp = Math.min(g.maxMp, g.mp + 12);
+    }
+  });
+
+  if (mpCheckOnlineVictory()) return;
+
+  campaign.mp.turn++;
+  campaign.mp.phase = 'p1';
+  addMapLog(`【新月伊始】公元${campaign.year}年${campaign.month}月（第${campaign.mp.turn}回合），各城钱粮税赋已结算，轮到 P1 ${FACTIONS[campaign.mp.p1Faction].name} 行动！`);
+  mpSyncCampaign();
+  updateMapTopBar();
+  renderCitySidebar();
+  showToast(`📅 公元${campaign.year}年${campaign.month}月 · 轮到你行动！`);
+}
+
+function mpCheckOnlineVictory() {
+  if (!isOnlineCampaign()) return false;
+  const p1C = Object.values(campaign.cities).filter(c => c.owner === campaign.mp.p1Faction).length;
+  const p2C = Object.values(campaign.cities).filter(c => c.owner === campaign.mp.p2Faction).length;
+  let winner = null, reason = '';
+  if (p1C === 34 || p2C === 0) { winner = 'p1'; reason = p1C === 34 ? '横扫三十四城一统天下' : '彻底消灭对手全部城池'; }
+  else if (p2C === 34 || p1C === 0) { winner = 'p2'; reason = p2C === 34 ? '横扫三十四城一统天下' : '彻底消灭对手全部城池'; }
+  if (!winner) return false;
+  mpResolvePaused = true;
+  if (MP.isHost) MP.send({ type: 'mp_victory', winner, reason });
+  mpShowVictoryModal(winner, reason);
+  return true;
+}
+
+function mpShowVictoryModal(winner, reason) {
+  const winFac = FACTIONS[winner === 'p1' ? campaign.mp.p1Faction : campaign.mp.p2Faction];
+  const iWon = (winner === 'p1' && MP.isHost) || (winner === 'p2' && !MP.isHost);
+  if (iWon) SFX.victory(); else SFX.defeat();
+  openModal(`
+    <div class="modal-title"><span>${iWon ? '🏆 双人争霸大捷！' : '📜 双人争霸落幕'}</span></div>
+    <p style="font-size:16px;line-height:1.9;text-align:center;">
+      公元 ${campaign.year} 年 ${campaign.month} 月，<b style="color:var(--gold)">${winner==='p1'?'P1房主':'P2客机'} · ${winFac.name}</b> ${reason}，赢得本局双人联机争霸胜利！
+    </p>
+    <div style="text-align:center;margin-top:16px;">
+      <button class="primary" onclick="closeModal();backToTitle()">返回主菜单</button>
+    </div>
+  `);
+}
+
+// ==================== REAL-TIME PVP SIEGE & BATTLE ====================
+let pvpLocalPick = { genId: null, tactic: 'steady' };
+
+function openPvpSiegeModal() {
+  if (!pvpSiege || !campaign) return;
+  const city = campaign.cities[pvpSiege.cityId];
+  const myRoster = MP.isHost ? pvpSiege.p1Roster : pvpSiege.p2Roster;
+  const oppRoster = MP.isHost ? pvpSiege.p2Roster : pvpSiege.p1Roster;
+  const myLocked = MP.isHost ? pvpSiege.p1Pick : pvpSiege.p2Pick;
+  const oppLocked = MP.isHost ? pvpSiege.p2Pick : pvpSiege.p1Pick;
+  const myIsAtk = MP.isHost ? pvpSiege.p1IsAttacker : !pvpSiege.p1IsAttacker;
+
+  if (!myRoster.includes(pvpLocalPick.genId)) pvpLocalPick.genId = myRoster[0];
+  const strategist = myRoster.map(id => campaign.generals[id]).sort((a, b) => b.int - a.int)[0];
+  const unlockedTactics = getUnlockedTactics(strategist ? strategist.int : 60);
+  if (!unlockedTactics.some(t => t.id === pvpLocalPick.tactic)) {
+    pvpLocalPick.tactic = unlockedTactics[unlockedTactics.length - 1].id;
+  }
+  const curG = campaign.generals[pvpLocalPick.genId];
+
+  const myCards = myRoster.map(gid => {
+    const g = campaign.generals[gid];
+    const sel = gid === pvpLocalPick.genId ? 'selected' : '';
+    return `
+      <div class="gen-card ${sel}" onclick="${myLocked ? '' : `pvpLocalPick.genId='${gid}';openPvpSiegeModal()`}">
+        <img src="${PORTRAITS[g.id]}" alt="${g.name}" />
+        <div class="gen-card-body">
+          <div class="gen-card-top">
+            <span class="gen-card-name">${sel ? '⚔️ ' : ''}${g.name}</span>
+            <span class="gen-card-lv">Lv.${g.level} · ${TROOP_TYPES[g.troop].name}</span>
+          </div>
+          <div class="gen-card-meta">武${g.str} 智${g.int} · 体力${Math.ceil(g.hp)}/${g.maxHp} · 兵${g.soldiers}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const oppCards = oppRoster.map(gid => {
+    const g = campaign.generals[gid];
+    return `
+      <div class="gen-card" style="cursor:default;">
+        <img src="${PORTRAITS[g.id]}" alt="${g.name}" />
+        <div class="gen-card-body">
+          <div class="gen-card-top">
+            <span class="gen-card-name">${g.name}</span>
+            <span class="gen-card-lv">Lv.${g.level} · ${TROOP_TYPES[g.troop].name}</span>
+          </div>
+          <div class="gen-card-meta">武${g.str} 智${g.int} · 体力${Math.ceil(g.hp)}/${g.maxHp} · 兵${g.soldiers}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const troopOpts = Object.values(TROOP_TYPES).map(t => `<option value="${t.id}" ${curG.troop===t.id?'selected':''}>${t.name}</option>`).join('');
+  const formOpts = Object.values(FORMATIONS).map(f => `<option value="${f.id}" ${curG.formation===f.id?'selected':''}>${f.name}</option>`).join('');
+  const tacticPills = unlockedTactics.map(t => `
+    <div class="tactic-pill ${pvpLocalPick.tactic===t.id?'selected':''}" onclick="${myLocked ? '' : `pvpLocalPick.tactic='${t.id}';openPvpSiegeModal()`}">
+      <b>📜 ${t.name}</b><span>${t.desc}</span>
+    </div>
+  `).join('');
+
+  openModal(`
+    <div class="modal-title">
+      <span>🌐 玩家遭遇战！${city.name}${myIsAtk ? '攻城战' : '守城战'} · 第 ${pvpSiege.round} 阵</span>
+      <span class="mp-pill">${oppLocked ? '🟢 对手已锁定出阵' : '⏳ 对手选将中...'}</span>
+    </div>
+    <div class="skirmish-cols">
+      <div>
+        <div style="font-family:var(--font-serif);font-size:15px;color:#7df2a4;margin-bottom:6px;">我方待命武将（盲选出战，双方锁定后开战）</div>
+        <div style="max-height:200px;overflow-y:auto;">${myCards}</div>
+        <div class="select-row" style="margin-top:6px;">
+          兵种:<select ${myLocked?'disabled':''} onchange="campaign.generals['${curG.id}'].troop=this.value;openPvpSiegeModal()">${troopOpts}</select>
+          阵型:<select ${myLocked?'disabled':''} onchange="campaign.generals['${curG.id}'].formation=this.value;openPvpSiegeModal()">${formOpts}</select>
+        </div>
+      </div>
+      <div>
+        <div style="font-family:var(--font-serif);font-size:15px;color:#ff8a75;margin-bottom:6px;">对手剩余武将（${oppRoster.length} 人）</div>
+        <div style="max-height:230px;overflow-y:auto;">${oppCards}</div>
+      </div>
+    </div>
+    <div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(184,139,59,0.3);">
+      <div style="font-size:12.5px;color:var(--gold);">📜 秘密军师技（军师：<b>${strategist.name}</b> · 智${strategist.int}）：</div>
+      <div class="tactic-pick-grid">${tacticPills}</div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
+      <button onclick="mpRetreatPvpSiege()">↩️ 全军撤退</button>
+      ${myLocked
+        ? `<button disabled style="padding:10px 26px;">⏳ 已锁定【${curG.name}】，等待对手...</button>`
+        : `<button class="primary" style="padding:10px 28px;font-size:15px;" onclick="mpLockPvpPick()">⚔️ 锁定【${curG.name}】出阵！</button>`}
+    </div>
+  `);
+}
+
+function mpLockPvpPick() {
+  if (!pvpSiege) return;
+  const g = campaign.generals[pvpLocalPick.genId];
+  const pick = { genId: g.id, troop: g.troop, formation: g.formation || 'square', tactic: pvpLocalPick.tactic || 'steady' };
+  if (MP.isHost) {
+    pvpSiege.p1Pick = pick;
+    MP.send({ type: 'pvp_pick_ack', who: 'p1' });
+    if (pvpSiege.p1Pick && pvpSiege.p2Pick) mpLaunchPvpBattleHost();
+    else openPvpSiegeModal();
+  } else {
+    pvpSiege.p2Pick = pick;
+    MP.send({ type: 'pvp_pick', pick });
+    openPvpSiegeModal();
+  }
+}
+
+function mpRetreatPvpSiege() {
+  if (!pvpSiege) return;
+  if (MP.isHost) {
+    closeModal();
+    mpFinishPvpSiege(false, true);
+  } else {
+    MP.send({ type: 'pvp_siege_retreat' });
+  }
+}
+
+function mpLaunchPvpBattleHost() {
+  if (!MP.isHost || !pvpSiege) return;
+  closeModal();
+  const p1 = pvpSiege.p1Pick, p2 = pvpSiege.p2Pick;
+  campaign.generals[p1.genId].troop = p1.troop;
+  campaign.generals[p1.genId].formation = p1.formation;
+  campaign.generals[p2.genId].troop = p2.troop;
+  campaign.generals[p2.genId].formation = p2.formation;
+  const city = campaign.cities[pvpSiege.cityId];
+  const cfg = {
+    mode: 'campaign',
+    isPvp: true,
+    cityId: pvpSiege.cityId,
+    fromCityId: pvpSiege.fromCityId,
+    playerIsAttacker: pvpSiege.p1IsAttacker,
+    cityDef: city ? city.def : 0,
+    playerGenId: p1.genId,
+    enemyGenId: p2.genId,
+    playerTroop: p1.troop,
+    enemyTroop: p2.troop,
+    playerFormation: p1.formation,
+    enemyFormation: p2.formation,
+    playerTactic: p1.tactic,
+    enemyTactic: p2.tactic
+  };
+  MP.send({ type: 'pvp_battle_start', cfg });
+  startBattle(cfg);
+}
+
+const TROOP_IDS = ['infantry', 'spear', 'cavalry', 'archer'];
+function mpBroadcastBattleState() {
+  if (!battle || !battle.isPvp || !MP.isHost || battle.finished) return;
+  const packGen = (g) => ({
+    x: Math.round(g.x), y: Math.round(g.y), hp: Math.round(g.hp * 10) / 10, mp: Math.round(g.mp * 10) / 10,
+    f: g.facing, ap: Math.round(g.animPhase * 10) / 10, hf: Math.round(g.hitFlash * 100) / 100,
+    ord: g.order, gc: g.genCharge ? 1 : 0, cds: g.skillCds.map(v => Math.round(v * 10) / 10),
+    gcd: Math.round((g.globalSkillCd || 0) * 10) / 10, k: g.kills
+  });
+  const sArr = [];
+  for (const s of battle.soldiers) {
+    if (!s.alive) continue;
+    sArr.push([s.side === 'player' ? 0 : 1, TROOP_IDS.indexOf(s.troop.id), Math.round(s.x), Math.round(s.y), Math.round(s.hp), s.maxHp, Math.round(s.phase * 10) / 10, s.hitFlash > 0 ? 1 : 0]);
+  }
+  const pArr = battle.projectiles.map(p => [Math.round(p.x), Math.round(p.y), Math.round(p.sx), Math.round(p.tx)]);
+  const eArr = battle.effects.filter(ef => !ef.delay || ef.delay <= 0).map(ef => ({
+    t: ef.type, x: Math.round(ef.x || 0), y: Math.round(ef.y || 0), ty: Math.round(ef.ty || 0),
+    vx: ef.vx || 0, r: Math.round(ef.r || 0), c: ef.color, l: Math.round((ef.life || 0) * 100) / 100, h: ef.hit ? 1 : 0
+  }));
+  const fArr = battle.floats.map(f => [Math.round(f.x), Math.round(f.y), f.text, f.color, Math.round(f.life * 100) / 100]);
+  MP.send({
+    type: 'pvp_state',
+    t: Math.round(battle.timer * 10) / 10,
+    sh: Math.round(battle.shake),
+    ct: Math.round(battle.cutinTimer * 100) / 100,
+    p: packGen(battle.pGen),
+    e: packGen(battle.eGen),
+    s: sArr, pr: pArr, ef: eArr, fl: fArr
+  });
+}
+
+function mpApplyBattleState(st) {
+  if (!battle || !battle.isPvp || MP.isHost) return;
+  const applyGen = (g, d) => {
+    g.x = d.x; g.y = d.y; g.hp = d.hp; g.mp = d.mp;
+    g.facing = d.f; g.animPhase = d.ap; g.hitFlash = d.hf;
+    g.order = d.ord; g.genCharge = !!d.gc; g.skillCds = d.cds; g.globalSkillCd = d.gcd; g.kills = d.k;
+  };
+  applyGen(battle.pGen, st.p);
+  applyGen(battle.eGen, st.e);
+  battle.timer = st.t;
+  battle.shake = Math.max(battle.shake, st.sh);
+  battle.cutinTimer = st.ct;
+  battle.soldiers = st.s.map(a => ({
+    side: a[0] === 0 ? 'player' : 'enemy',
+    troop: TROOP_TYPES[TROOP_IDS[a[1]]] || TROOP_TYPES.infantry,
+    x: a[2], y: a[3], hp: a[4], maxHp: a[5], phase: a[6], hitFlash: a[7] ? 0.12 : 0, alive: true
+  }));
+  battle.projectiles = st.pr.map(a => ({ x: a[0], y: a[1], sx: a[2], tx: a[3] }));
+  battle.effects = st.ef.map(a => ({
+    type: a.t, x: a.x, y: a.y, ty: a.ty, vx: a.vx, r: a.r, color: a.c, life: a.l, hit: !!a.h
+  }));
+  battle.floats = st.fl.map(a => ({ x: a[0], y: a[1], text: a[2], color: a[3], life: a[4] }));
+}
+
+function mpEndPvpRound(outcome) {
+  if (!battle || battle.finished || !MP.isHost) return;
+  battle.finished = true;
+  const { cfg, pGen, eGen, soldiers } = battle;
+  const p1Remain = soldiers.filter(s => s.alive && s.side === 'player').length;
+  const p2Remain = soldiers.filter(s => s.alive && s.side === 'enemy').length;
+  const p1Won = (outcome === 'p1_win' || outcome === 'p2_retreat');
+
+  const cg1 = campaign.generals[cfg.playerGenId];
+  const cg2 = campaign.generals[cfg.enemyGenId];
+  cg1.hp = Math.max(15, Math.round(pGen.hp)); cg1.mp = Math.round(pGen.mp); cg1.soldiers = Math.max(4, p1Remain);
+  cg2.hp = Math.max(15, Math.round(eGen.hp)); cg2.mp = Math.round(eGen.mp); cg2.soldiers = Math.max(4, p2Remain);
+
+  const winG = p1Won ? cg1 : cg2;
+  winG.exp += 65;
+  let promoMsg = '';
+  if (winG.exp >= 100) {
+    const oldR = getGeneralRank(winG.level);
+    winG.exp -= 100; winG.level++; winG.maxHp += 12; winG.maxMp += 8; winG.str = Math.min(100, winG.str + 1);
+    const newR = getGeneralRank(winG.level);
+    winG.maxSoldiers = Math.max(winG.maxSoldiers, newR.maxSoldiers);
+    promoMsg = `✨ ${winG.name} 升级至 Lv.${winG.level}${newR.title !== oldR.title ? '（敕封' + newR.title + '）' : ''}！`;
+  }
+
+  if (p1Won) {
+    pvpSiege.p2Roster = pvpSiege.p2Roster.filter(id => id !== cg2.id);
+    if (!pvpSiege.p2Defeated.includes(cg2.id)) pvpSiege.p2Defeated.push(cg2.id);
+  } else {
+    pvpSiege.p1Roster = pvpSiege.p1Roster.filter(id => id !== cg1.id);
+    if (!pvpSiege.p1Defeated.includes(cg1.id)) pvpSiege.p1Defeated.push(cg1.id);
+  }
+  pvpSiege.round++;
+  pvpSiege.p1Pick = null;
+  pvpSiege.p2Pick = null;
+
+  const payload = {
+    type: 'pvp_round_end',
+    outcome, p1Won, p1Remain, p2Remain,
+    p1Kills: pGen.kills, p2Kills: eGen.kills,
+    p1GenId: pGen.id, p2GenId: eGen.id,
+    promoMsg, pvpSiege,
+    g1Patch: { hp: cg1.hp, mp: cg1.mp, soldiers: cg1.soldiers, level: cg1.level, exp: cg1.exp, maxHp: cg1.maxHp, maxMp: cg1.maxMp, str: cg1.str, maxSoldiers: cg1.maxSoldiers },
+    g2Patch: { hp: cg2.hp, mp: cg2.mp, soldiers: cg2.soldiers, level: cg2.level, exp: cg2.exp, maxHp: cg2.maxHp, maxMp: cg2.maxMp, str: cg2.str, maxSoldiers: cg2.maxSoldiers }
+  };
+  MP.send(payload);
+  mpShowPvpRoundResult(payload);
+}
+
+function mpShowPvpRoundResult(d) {
+  if (battle) battle.finished = true;
+  const iWon = (MP.isHost && d.p1Won) || (!MP.isHost && !d.p1Won);
+  if (iWon) SFX.victory(); else SFX.defeat();
+  const g1 = campaign.generals[d.p1GenId], g2 = campaign.generals[d.p2GenId];
+  const over = pvpSiege.p1Roster.length === 0 || pvpSiege.p2Roster.length === 0;
+  let btns = '';
+  if (MP.isHost) {
+    if (over) {
+      btns = `<button class="primary" onclick="closeModal();mpFinishPvpSiege(${pvpSiege.p2Roster.length===0}, false)">🏆 查看攻城战后结算</button>`;
+    } else {
+      btns = `<button class="primary" onclick="closeModal();MP.send({type:'pvp_next_round',pvpSiege});openPvpSiegeModal()">⚔️ 下一阵（阵前点将）</button>`;
+    }
+  } else {
+    btns = `<span style="color:var(--gold);font-family:var(--font-serif);font-size:15px;">⏳ 等待房主进入${over ? '战后结算' : '下一阵'}...</span>`;
+  }
+  openModal(`
+    <div class="modal-title"><span>${iWon ? '🏆 本阵我方胜出！' : '💀 本阵对手胜出'}</span></div>
+    <div style="display:flex;justify-content:space-around;align-items:center;gap:14px;margin:12px 0;text-align:center;">
+      <div>
+        <img src="${PORTRAITS[g1.id]}" style="width:88px;height:88px;border-radius:8px;border:2px solid var(--gold);object-fit:cover;" />
+        <div class="serif" style="font-size:17px;color:var(--gold);margin-top:4px;">P1 · ${g1.name}</div>
+        <div style="font-size:12px;color:var(--text-muted);">歼敌 ${d.p1Kills} · 余兵 ${d.p1Remain}</div>
+      </div>
+      <div class="serif" style="font-size:26px;color:var(--gold-dim);">VS</div>
+      <div>
+        <img src="${PORTRAITS[g2.id]}" style="width:88px;height:88px;border-radius:8px;border:2px solid var(--panel-border);object-fit:cover;" />
+        <div class="serif" style="font-size:17px;color:#ff9e85;margin-top:4px;">P2 · ${g2.name}</div>
+        <div style="font-size:12px;color:var(--text-muted);">歼敌 ${d.p2Kills} · 余兵 ${d.p2Remain}</div>
+      </div>
+    </div>
+    <div style="text-align:center;font-size:13.5px;line-height:1.8;margin-bottom:14px;">
+      ${d.promoMsg ? `<div style="color:#ffe285;">${d.promoMsg}</div>` : ''}
+      <div>P1剩余待命 <b>${pvpSiege.p1Roster.length}</b> 将 &nbsp;·&nbsp; P2剩余待命 <b>${pvpSiege.p2Roster.length}</b> 将</div>
+    </div>
+    <div style="text-align:center;">${btns}</div>
+  `);
+}
+
+function mpFinishPvpSiege(p1Won, wasRetreat = false) {
+  if (!MP.isHost || !pvpSiege) return;
+  const s = pvpSiege;
+  pvpSiege = null;
+  const city = campaign.cities[s.cityId];
+  const allP1 = [...s.p1Roster, ...s.p1Defeated];
+  const allP2 = [...s.p2Roster, ...s.p2Defeated];
+  const winFaction = p1Won ? s.p1Faction : s.p2Faction;
+  const loseFaction = p1Won ? s.p2Faction : s.p1Faction;
+  const winIds = p1Won ? allP1 : allP2;
+  const loseIds = p1Won ? allP2 : allP1;
+  const winIsAtk = p1Won ? s.p1IsAttacker : !s.p1IsAttacker;
+
+  let lines = [];
+  if (winIsAtk) {
+    city.owner = winFaction;
+    winIds.forEach(id => { const g = campaign.generals[id]; g.status = 'city'; g.city = city.id; });
+    lines.push(`🚩 ${FACTIONS[winFaction].name} 成功攻克【${city.name}】！`);
+  } else {
+    winIds.forEach(id => { const g = campaign.generals[id]; g.status = 'city'; g.city = city.id; });
+    lines.push(`🛡️ ${FACTIONS[winFaction].name} 死守【${city.name}】大捷！`);
+  }
+
+  const fb = Object.values(campaign.cities).find(c => c.owner === loseFaction && c.id !== city.id);
+  const cap = [], esc = [];
+  loseIds.forEach(id => {
+    const g = campaign.generals[id];
+    if (!wasRetreat && (!fb || Math.random() < 0.45)) {
+      g.status = 'prisoner'; g.city = null;
+      if (!city.prisoners.includes(id)) city.prisoners.push(id);
+      cap.push(g.name);
+    } else if (fb) {
+      g.status = 'city'; g.city = fb.id; g.hp = Math.max(25, g.hp);
+      esc.push(g.name);
+    } else {
+      g.status = 'prisoner'; g.city = null;
+      if (!city.prisoners.includes(id)) city.prisoners.push(id);
+      cap.push(g.name);
+    }
+  });
+  if (cap.length) lines.push(`⛓️ 俘虏：${cap.join('、')}（关押于${city.name}）`);
+  if (esc.length) lines.push(`💨 撤往${fb ? fb.name : ''}：${esc.join('、')}`);
+  addMapLog(`【双人激战】${lines[0]} ${cap.length ? '俘虏' + cap.length + '将' : ''}`);
+
+  mpSyncCampaign();
+  MP.send({ type: 'pvp_siege_done', p1Won, lines });
+  mpShowPvpSiegeSummary(p1Won, lines);
+}
+
+function mpShowPvpSiegeSummary(p1Won, lines) {
+  const iWon = (MP.isHost && p1Won) || (!MP.isHost && !p1Won);
+  openModal(`
+    <div class="modal-title"><span>${iWon ? '🏆 双人攻城战大捷' : '↩️ 双人攻城战结算'}</span></div>
+    <div style="line-height:2;font-size:14.5px;margin:10px 0 16px;">${lines.map(l => `<div>${l}</div>`).join('')}</div>
+    <div style="text-align:center;">
+      <button class="primary" style="padding:9px 26px;" onclick="closeModal();enterMapScreen();${MP.isHost ? 'mpResolvePaused=false;mpCheckOnlineVictory();' : ''}">返回大地图</button>
+    </div>
+  `);
+}
+
+// ==================== CENTRAL MULTIPLAYER MESSAGE DISPATCHER ====================
+function mpHandleMessage(msg) {
+  if (!msg || !msg.type) return;
+  switch (msg.type) {
+    case 'ping':
+      MP.send({ type: 'pong', t: msg.t });
+      return;
+    case 'pong':
+      MP.rttMs = Math.max(1, Date.now() - msg.t);
+      MP.updatePill();
+      return;
+    case 'toast':
+      showToast(msg.msg);
+      return;
+    case 'lobby_sync':
+      MP.lobbyP1 = msg.p1; MP.lobbyP2 = msg.p2;
+      renderOnlineLobby();
+      return;
+    case 'lobby_pick':
+      if (MP.isHost && msg.faction !== MP.lobbyP1) {
+        MP.lobbyP2 = msg.faction;
+        MP.send({ type: 'lobby_sync', p1: MP.lobbyP1, p2: MP.lobbyP2 });
+        renderOnlineLobby();
+      }
+      return;
+    case 'camp_init':
+      closeModal();
+      campaign = msg.campaign;
+      campaign.playerFaction = campaign.mp.p2Faction;
+      const fc = Object.values(campaign.cities).find(c => c.owner === campaign.playerFaction);
+      selectedCityId = fc ? fc.id : 'xuchang';
+      selectedGeneralId = null; selectedGeneralIds = []; marchMode = false;
+      enterMapScreen();
+      resetMapView();
+      MP.updatePill();
+      SFX.drum();
+      showToast(`🌐 双人争霸开启！你是 P2（${FACTIONS[campaign.playerFaction].name}）`);
+      return;
+    case 'camp_sync':
+      if (!MP.isHost && msg.campaign) {
+        const prevPhase = campaign?.mp?.phase;
+        campaign = msg.campaign;
+        campaign.playerFaction = campaign.mp.p2Faction;
+        if (!selectedCityId || !campaign.cities[selectedCityId]) {
+          selectedCityId = Object.keys(campaign.cities)[0];
+        }
+        updateMapTopBar();
+        renderCitySidebar();
+        renderMapLog();
+        if (prevPhase !== 'p2' && campaign.mp.phase === 'p2') {
+          SFX.drum();
+          showToast(`🚩 轮到你的回合！（${FACTIONS[campaign.playerFaction].name}）`);
+        }
+      }
+      return;
+    case 'armies_tick':
+      if (!MP.isHost && campaign) campaign.armies = msg.armies;
+      return;
+    case 'camp_act':
+      if (!MP.isHost || !isOnlineCampaign() || campaign.mp.phase !== 'p2') return;
+      const p2F = campaign.mp.p2Faction;
+      if (msg.act === 'develop') cityDevelop(msg.cityId, p2F);
+      else if (msg.act === 'recruit') cityRecruit(msg.cityId, p2F);
+      else if (msg.act === 'reward') rewardGeneral(msg.genId, msg.cityId, p2F);
+      else if (msg.act === 'persuade') persuadeOne(msg.genId, msg.cityId, p2F);
+      else if (msg.act === 'release') releasePrisoner(msg.genId, msg.cityId, p2F);
+      else if (msg.act === 'troop' && campaign.generals[msg.genId]?.faction === p2F) {
+        campaign.generals[msg.genId].troop = msg.val; mpSyncCampaign(); renderCitySidebar();
+      } else if (msg.act === 'form' && campaign.generals[msg.genId]?.faction === p2F) {
+        campaign.generals[msg.genId].formation = msg.val; mpSyncCampaign(); renderCitySidebar();
+      } else if (msg.act === 'march') {
+        const fromC = campaign.cities[msg.fromCity];
+        const validIds = (msg.generalIds || []).filter(id => campaign.generals[id]?.faction === p2F && campaign.generals[id]?.city === msg.fromCity && campaign.generals[id]?.status === 'city');
+        if (fromC && fromC.owner === p2F && fromC.links.includes(msg.toCity) && validIds.length && fromC.gold >= validIds.length * 30) {
+          dispatchArmy(validIds, msg.fromCity, msg.toCity);
+          mpSyncCampaign(); renderCitySidebar();
+        }
+      }
+      return;
+    case 'end_turn':
+      if (MP.isHost && isOnlineCampaign() && campaign.mp.phase === 'p2') {
+        mpBeginResolvePhase();
+      }
+      return;
+    case 'peer_wait_ai':
+      openModal(`<div class="modal-title"><span>⚔️ 战事进行中</span></div><p style="font-size:14.5px;line-height:1.8;text-align:center;">${msg.msg}</p>`);
+      return;
+    case 'peer_wait_done':
+      closeModal();
+      enterMapScreen();
+      return;
+    case 'p2_ai_siege':
+      if (!MP.isHost && campaign) {
+        const army = msg.army;
+        const atkIds = army.generalIds;
+        const defIds = msg.defIds;
+        const pIsAtk = (army.faction === campaign.playerFaction);
+        siege = {
+          cityId: army.toCity, fromCityId: army.fromCity, playerIsAttacker: pIsAtk,
+          enemyFaction: pIsAtk ? campaign.cities[army.toCity].owner : army.faction,
+          playerRoster: pIsAtk ? [...atkIds] : [...defIds],
+          enemyRoster:  pIsAtk ? [...defIds] : [...atkIds],
+          playerDefeated: [], enemyDefeated: [],
+          selectedPlayerGenId: (pIsAtk ? atkIds[0] : defIds[0]),
+          round: 1
+        };
+        openSiegeSelectionModal();
+      }
+      return;
+    case 'p2_ai_siege_done':
+      if (MP.isHost && campaign) {
+        campaign.cities = msg.cities;
+        campaign.generals = msg.generals;
+        campaign.logs = msg.logs;
+        closeModal();
+        mpResolvePaused = false;
+        mpSyncCampaign();
+        updateMapTopBar(); renderCitySidebar(); renderMapLog();
+        mpCheckOnlineVictory();
+      }
+      return;
+    case 'pvp_siege_open':
+      pvpSiege = msg.pvpSiege;
+      pvpLocalPick = { genId: null, tactic: 'steady' };
+      openPvpSiegeModal();
+      return;
+    case 'pvp_pick_ack':
+      if (pvpSiege && msg.who === 'p1') { pvpSiege.p1Pick = { locked: true }; openPvpSiegeModal(); }
+      return;
+    case 'pvp_pick':
+      if (MP.isHost && pvpSiege) {
+        pvpSiege.p2Pick = msg.pick;
+        if (pvpSiege.p1Pick && pvpSiege.p2Pick) mpLaunchPvpBattleHost();
+        else openPvpSiegeModal();
+      }
+      return;
+    case 'pvp_siege_retreat':
+      if (MP.isHost && pvpSiege) {
+        closeModal();
+        mpFinishPvpSiege(true, true);
+      }
+      return;
+    case 'pvp_battle_start':
+      closeModal();
+      startBattle(msg.cfg);
+      return;
+    case 'pvp_cmd':
+      if (MP.isHost && battle && battle.isPvp && !battle.finished) {
+        if (msg.cmd === 'order') battle.eGen.order = msg.val;
+        else if (msg.cmd === 'genCharge') battle.eGen.genCharge = !!msg.val;
+        else if (msg.cmd === 'retreat') mpEndPvpRound('p2_retreat');
+        else if (msg.cmd === 'skill' && battle.cutinTimer <= 0) {
+          const eg = battle.eGen;
+          const sk = eg.skills[msg.val];
+          if (sk && eg.mp >= sk.cost && (eg.skillCds[msg.val] || 0) <= 0 && (eg.globalSkillCd || 0) <= 0) {
+            triggerSkill(eg, battle.pGen, sk, msg.val);
+          }
+        }
+      }
+      return;
+    case 'pvp_state':
+      mpApplyBattleState(msg);
+      return;
+    case 'pvp_cutin':
+      if (battle && battle.isPvp && !MP.isHost) {
+        SFX.skill();
+        battle.cutinTimer = 0.88;
+        battle.shake = 14;
+        showSkillCutin(msg.side, msg.genId, msg.genName, msg.skillName);
+      }
+      return;
+    case 'pvp_round_end':
+      if (!MP.isHost && campaign) {
+        pvpSiege = msg.pvpSiege;
+        Object.assign(campaign.generals[msg.p1GenId], msg.g1Patch);
+        Object.assign(campaign.generals[msg.p2GenId], msg.g2Patch);
+        mpShowPvpRoundResult(msg);
+      }
+      return;
+    case 'pvp_next_round':
+      if (!MP.isHost) {
+        pvpSiege = msg.pvpSiege;
+        pvpLocalPick = { genId: null, tactic: 'steady' };
+        closeModal();
+        openPvpSiegeModal();
+      }
+      return;
+    case 'pvp_siege_done':
+      pvpSiege = null;
+      mpShowPvpSiegeSummary(msg.p1Won, msg.lines);
+      return;
+    case 'mp_victory':
+      mpShowVictoryModal(msg.winner, msg.reason);
+      return;
+  }
+}
 </script>
+
 </body>
 </html>
